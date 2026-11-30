@@ -2,6 +2,18 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.12.1
+
+The start of the redesign (DESIGN §14): fewer controls, closer to Reason's Dr. Octo Rex.
+
+- **Removed**: Pattern mode and the PATTERN page; the SLICE and SETTINGS pages; the SEND A/B and CV A/B outputs; the filter envelope, both ADSRs and the AENV/FENV outputs; the IN/OUT trim, XFADE, DUR, QUANT, BPM and FROM/TO knobs; the CONT and BAR inputs.
+- **DECAY** replaces the envelopes: each slice fades to silence over 20 ms to 5 s, or plays out at *Full*. Each slice can add its own decay (slice edit). Note-offs fade over a fixed short overlap.
+- **MODE**, **TAIL**, **DIR**, **SLICE** and **FILTER** are panel selectors instead of menu settings. SLICE *Off* leaves plain audio unsliced on load. FILTER offers off, low-pass (24 dB), band-pass and high-pass.
+- **Loop** tail now uses the searched loop when a slice has no manual points; *Auto-loop* is gone as a separate mode.
+- **RESET** input replaces CONT. The region is the loop's own and is dragged on the display.
+- The panel layout is interim until 2.12.2.
+- Patches from 2.11 and earlier load with their slices and per-slice settings. Removed controls keep their ids so cables and knob values land in the right places; their settings are ignored. Tail settings saved as Auto-loop or Stretch may come back one position off.
+
 ## 2.11.1
 
 - Resizable panel: drag the grip on the right edge to widen Spools from 40 to 120 HP, in whole HP. The display grows with the width; the controls keep their places, and the per-slice outputs stay at the right edge. The width is saved in the patch.

@@ -6,21 +6,8 @@
 
 using namespace spools;
 
-// Envelope times: knob 0..1 maps to 0..10 s on a 1 ms-based exponential curve.
-static float envSeconds(float x) { return 0.001f * (std::pow(10001.f, x) - 1.f); }
-
-struct EnvTimeQuantity : ParamQuantity {
-	float getDisplayValue() override { return envSeconds(getValue()); }
-	void setDisplayValue(float s) override { setValue(std::log(std::max(s, 0.f) * 1000.f + 1.f) / std::log(10001.f)); }
-	std::string getDisplayValueString() override {
-		float s = getDisplayValue();
-		return s < 1.f ? string::f("%.1f", s * 1000.f) : string::f("%.2f", s);
-	}
-	std::string getUnit() override { return getDisplayValue() < 1.f ? " ms" : " s"; }
-};
-
 const std::vector<TailChoice>& tailChoices() {
-	static const std::vector<TailChoice> choices = {{TailMode::Ring, "Ring"}, {TailMode::Cut, "Cut"}, {TailMode::Loop, "Loop"}, {TailMode::AutoLoop, "Auto-loop"}, {TailMode::Stretch, "Stretch"}};
+	static const std::vector<TailChoice> choices = {{TailMode::Ring, "Ring"}, {TailMode::Cut, "Cut"}, {TailMode::Loop, "Loop"}, {TailMode::Stretch, "Stretch"}};
 	return choices;
 }
 
@@ -30,85 +17,68 @@ static std::vector<std::string> tailNames() {
 	return names;
 }
 
-static const double kQuantizeBeats[] = {0, 0.125, 0.25, 0.5, 1, 2, 4};
-static const std::vector<std::string> kQuantizeLabels = {"Off", "1/32", "1/16", "1/8", "1/4", "1/2", "1 bar"};
+// SLICE selector positions: OFF, AUTO (onsets), then grids of 1/4 .. 1/32.
+static const std::vector<std::string> kSliceLabels = {"Off", "Auto (onsets)", "1/4", "1/8", "1/16", "1/32"};
+static const double kSliceGrid[] = {0, 0, 1, 0.5, 0.25, 0.125};
+
+// DECAY knob 0..1, shown as the time to silence.
+struct DecayQuantity : ParamQuantity {
+	std::string getDisplayValueString() override {
+		const float v = getValue();
+		if (v >= 1.f) return "Full";
+		const float s = decayEnvelope(v).d;
+		return s < 1.f ? string::f("%.0f ms", s * 1000.f) : string::f("%.2f s", s);
+	}
+};
 
 Spools::Spools() {
 	config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
 	configParam(START_PARAM, 0.f, 1.f, 0.f, "Start slice", "%", 0.f, 100.f);
 	configParam(LENGTH_PARAM, 1.f, 64.f, 1.f, "Length", " slices")->snapEnabled = true;
-	configParam(START_TRIM_PARAM, -0.25f, 0.25f, 0.f, "Start trim", " ms", 0.f, 1000.f);
-	configParam(END_TRIM_PARAM, -0.25f, 0.25f, 0.f, "End trim", " ms", 0.f, 1000.f);
 	configParam(PITCH_PARAM, -24.f, 24.f, 0.f, "Pitch", " st");
-	configParam(VOLUME_PARAM, 0.f, 2.f, 1.f, "Volume", " dB", -10.f, 20.f);
-	configParam(OVERLAP_PARAM, 0.f, 0.05f, 0.005f, "Overlap", " ms", 0.f, 1000.f);
-	configParam(DURATION_PARAM, 0.05f, 1.f, 1.f, "Duration", "%", 0.f, 100.f);
-	configSwitch(QUANTIZE_PARAM, 0.f, 6.f, 0.f, "Launch quantize", kQuantizeLabels);
-	configParam(BPM_PARAM, 0.f, 300.f, 0.f, "Manual BPM (0 = from loop)", " BPM");
-	configParam(REGION_START_PARAM, 0.f, 1.f, 0.f, "Region start", "%", 0.f, 100.f);
-	configParam(REGION_END_PARAM, 0.f, 1.f, 1.f, "Region end", "%", 0.f, 100.f);
-	configParam(LOOP_COUNT_PARAM, 0.f, 16.f, 0.f, "Loop count (0 = forever)")->snapEnabled = true;
-	configSwitch(DIRECTION_PARAM, 0.f, 3.f, 0.f, "Direction", {"Forward", "Reverse", "Ping-pong", "Random"});
+	configParam(VOLUME_PARAM, 0.f, 2.f, 1.f, "Level", " dB", -10.f, 20.f);
+	configParam<DecayQuantity>(DECAY_PARAM, 0.f, 1.f, 1.f, "Decay");
+	configSwitch(FILTER_TYPE_PARAM, 0.f, 3.f, 0.f, "Filter", {"Off", "Low-pass", "Band-pass", "High-pass"});
+	configParam(CUTOFF_PARAM, -4.f, 6.f, 6.f, "Cutoff", " Hz", 2.f, 261.6256f);
+	configParam(RES_PARAM, 0.f, 1.f, 0.f, "Resonance", "%", 0.f, 100.f);
+	configSwitch(MODE_PARAM, 0.f, 1.f, 0.f, "Mode", {"Note", "Loop"});
 	configSwitch(TAIL_PARAM, 0.f, float(tailChoices().size() - 1), 0.f, "Tail", tailNames());
-	const int attended[] = {START_PARAM, LENGTH_PARAM, START_TRIM_PARAM, END_TRIM_PARAM, PITCH_PARAM, VOLUME_PARAM, OVERLAP_PARAM, QUANTIZE_PARAM};
-	for (int i = 0; i <= QUANTIZE_ATT_PARAM - START_ATT_PARAM; i++)
-		configParam(START_ATT_PARAM + i, -1.f, 1.f, 0.f, paramQuantities[attended[i]]->name + " CV amount", "%", 0.f, 100.f);
+	configSwitch(DIRECTION_PARAM, 0.f, 3.f, 0.f, "Direction", {"Forward", "Reverse", "Ping-pong", "Random"});
+	configSwitch(SLICE_PARAM, 0.f, float(kSliceLabels.size() - 1), 1.f, "Slice on load", kSliceLabels);
+	configParam(LOOP_COUNT_PARAM, 0.f, 16.f, 0.f, "Loop count (0 = forever)")->snapEnabled = true;
+	struct { int att, knob; } atts[] = {{START_ATT_PARAM, START_PARAM}, {LENGTH_ATT_PARAM, LENGTH_PARAM}, {PITCH_ATT_PARAM, PITCH_PARAM},
+		{DECAY_ATT_PARAM, DECAY_PARAM}, {CUTOFF_ATT_PARAM, CUTOFF_PARAM}, {RES_ATT_PARAM, RES_PARAM}, {VOLUME_ATT_PARAM, VOLUME_PARAM}};
+	for (auto a : atts) configParam(a.att, -1.f, 1.f, 0.f, paramQuantities[a.knob]->name + " CV amount", "%", 0.f, 100.f);
+	for (int id = 0; id < PARAMS_LEN; id++)
+		if (!paramQuantities[id] || paramQuantities[id]->name.empty()) {
+			configParam(id, 0.f, 1.f, 0.f, "Unused");
+			paramQuantities[id]->randomizeEnabled = false;
+		}
 
 	configInput(VOCT_INPUT, "Slice offset (1 V/oct, C4 = start slice)");
 	configInput(GATE_INPUT, "Gate / trigger");
 	configInput(CLOCK_INPUT, "Clock");
+	configInput(RESET_INPUT, "Reset (trigger: restart at the start slice on the next clock)");
+	configInput(RUN_INPUT, "Run (gate; unpatched = always running)");
 	configInput(START_INPUT, "Start slice CV");
 	configInput(LENGTH_INPUT, "Length CV");
-	configInput(START_TRIM_INPUT, "Start trim CV");
-	configInput(END_TRIM_INPUT, "End trim CV");
-	configSwitch(FILTER_TYPE_PARAM, 0.f, 5.f, 0.f, "Filter", {"Off", "Low-pass 12 dB", "Band-pass", "High-pass 12 dB", "Notch", "Low-pass 24 dB"});
-	configParam(CUTOFF_PARAM, -4.f, 6.f, 6.f, "Cutoff", " Hz", 2.f, 261.6256f);
-	configParam(RES_PARAM, 0.f, 1.f, 0.f, "Resonance", "%", 0.f, 100.f);
-	configParam(CUTOFF_ATT_PARAM, -1.f, 1.f, 0.f, "Cutoff CV amount", "%", 0.f, 100.f);
-	configParam(RES_ATT_PARAM, -1.f, 1.f, 0.f, "Resonance CV amount", "%", 0.f, 100.f);
-	auto envTime = [&](int id, float seconds, const char* name) {
-		configParam<EnvTimeQuantity>(id, 0.f, 1.f, std::log(seconds * 1000.f + 1.f) / std::log(10001.f), name);
-	};
-	configParam(FILTER_ENV_AMOUNT_PARAM, -5.f, 5.f, 0.f, "Filter envelope amount", " oct");
-	envTime(FILTER_A_PARAM, 0.f, "Filter attack");
-	envTime(FILTER_D_PARAM, 0.3f, "Filter decay");
-	configParam(FILTER_S_PARAM, 0.f, 1.f, 0.f, "Filter sustain", "%", 0.f, 100.f);
-	envTime(FILTER_R_PARAM, 0.1f, "Filter release");
-	envTime(AMP_A_PARAM, 0.f, "Amp attack");
-	envTime(AMP_D_PARAM, 0.5f, "Amp decay");
-	configParam(AMP_S_PARAM, 0.f, 1.f, 1.f, "Amp sustain", "%", 0.f, 100.f);
-	envTime(AMP_R_PARAM, 0.f, "Amp release");
-	configOutput(AMP_ENV_OUTPUT, "Amp envelope (0–10 V)");
-	configOutput(FILTER_ENV_OUTPUT, "Filter envelope (0–10 V)");
-	configInput(RUN_INPUT, "Run (gate; unpatched = always running)");
-	configInput(CONT_INPUT, "Continue (trigger: restart at the start slice on the next clock)");
-	configInput(BAR_INPUT, "Bar (trigger: realign the bar phase)");
+	configInput(PITCH_INPUT, "Pitch CV (1 V/oct)");
+	configInput(DECAY_INPUT, "Decay CV (10 V = full range)");
 	configInput(CUTOFF_INPUT, "Cutoff CV (1 V/oct at 100%)");
 	configInput(RES_INPUT, "Resonance CV (10 V = 100%)");
-	configInput(PITCH_INPUT, "Pitch CV (1 V/oct)");
-	configInput(VOLUME_INPUT, "Volume CV");
-	configInput(OVERLAP_INPUT, "Overlap CV");
-	configInput(QUANTIZE_INPUT, "Launch quantize CV");
+	configInput(VOLUME_INPUT, "Level CV");
 	configOutput(LEFT_OUTPUT, "Left");
 	configOutput(RIGHT_OUTPUT, "Right");
 	configOutput(SLICE_OUTPUT, "Slice index (1/12 V per slice)");
 	configOutput(TRIG_OUTPUT, "Slice start trigger");
 	configOutput(EOC_OUTPUT, "End of phrase");
-	configOutput(SEND_A_OUTPUT, "Send A (mono, each slice at its own level)");
-	configOutput(SEND_B_OUTPUT, "Send B (mono, each slice at its own level)");
-	configOutput(CV_A_OUTPUT, "CV A (each slice's own voltage)");
-	configOutput(CV_B_OUTPUT, "CV B (each slice's own voltage)");
-	for (int c = 0; c < kMaxVoices; c++) { playingSlice[c] = -1; playheads[c] = -1.f; playingStep[c] = -1; }
+	for (int c = 0; c < kMaxVoices; c++) { playingSlice[c] = -1; playheads[c] = -1.f; }
 	paramDivider.setDivision(32);
 	paramDivider.clock = 31;  // read the knobs on the first sample
 	worker.reset(new Worker);
 }
 
 Spools::~Spools() { worker.reset(); }
-
-int Spools::regionIndex(float frac, size_t n) const {
-	return n ? int(std::lround(clamp(frac, 0.f, 1.f) * float(n - 1))) : 0;
-}
 
 void Spools::publish(std::shared_ptr<const Loop> l) {
 	exchange.publish(std::move(l));
@@ -118,7 +88,9 @@ void Spools::publish(std::shared_ptr<const Loop> l) {
 void Spools::load(const std::string& path, std::shared_ptr<SavedLoop> saved) {
 	loading = true;
 	std::string embedded = saved ? system::join(getPatchStorageDirectory(), "loop.wav") : "";
-	worker->post([this, path, saved, embedded, slicing = slicing] {
+	bool autoSlicing;
+	SliceSettings slicing = slicingNow(&autoSlicing);
+	worker->post([this, path, saved, embedded, slicing, autoSlicing] {
 		std::string err;
 		std::shared_ptr<Loop> l = path.empty() ? nullptr : loadLoop(path, &err);
 		bool fromEmbed = false;
@@ -136,11 +108,10 @@ void Spools::load(const std::string& path, std::shared_ptr<SavedLoop> saved) {
 			for (size_t i = 0; i < r->slices.size() && i < saved->slices.size(); i++) r->slices[i].p = saved->slices[i].p;
 			r->regionStart = std::min(saved->regionStart, r->slices.size() - 1);
 			r->regionEnd = std::min(std::max(saved->regionEnd, r->regionStart), r->slices.size() - 1);
-			r->pattern = saved->pattern;
 			l = r;
 		}
-		else if (l && !l->spls.empty()) applySpls(*l);  // a file Spools saved: its slice settings and pattern
-		else if (l && l->origin == Origin::Plain) l = autoSlice(*l, slicing);
+		else if (l && !l->spls.empty()) applySpls(*l);  // a file Spools saved: its slice settings
+		else if (l && l->origin == Origin::Plain && autoSlicing) l = autoSlice(*l, slicing);
 		if (l) {
 			if (fromEmbed) l->sourcePath = path;
 			publish(l);
@@ -187,8 +158,20 @@ void Spools::sliceEvenly(size_t count) {
 	postEdit("slice evenly", [count](const Loop& l) { return spools::sliceEvenly(l, count); });
 }
 
+SliceSettings Spools::slicingNow(bool* enabled) {
+	const int sel = clamp(int(params[SLICE_PARAM].getValue()), 0, int(kSliceLabels.size() - 1));
+	if (enabled) *enabled = sel != 0;
+	SliceSettings s = slicing;
+	if (sel >= 2) {
+		s.mode = SliceMode::Grid;
+		s.gridBeats = kSliceGrid[sel];
+	}
+	else s.mode = SliceMode::Onsets;
+	return s;
+}
+
 void Spools::reslice() {
-	postEdit("re-slice", [s = slicing](const Loop& cur) {
+	postEdit("re-slice", [s = slicingNow()](const Loop& cur) {
 		auto l = autoSlice(cur, s);
 		l->regionStart = std::min(cur.regionStart, l->slices.size() - 1);
 		l->regionEnd = std::min(std::max(cur.regionEnd, l->regionStart), l->slices.size() - 1);
@@ -197,7 +180,7 @@ void Spools::reslice() {
 }
 
 void Spools::setCrop(Range crop) {
-	postEdit("crop", [crop, s = slicing](const Loop& cur) {
+	postEdit("crop", [crop, s = slicingNow()](const Loop& cur) {
 		auto l = recrop(cur, crop);
 		return l->origin == Origin::Plain ? autoSlice(*l, s) : l;
 	});
@@ -251,7 +234,6 @@ void Spools::onReset(const ResetEvent& e) {
 	stretchTail = 1;
 	barBeats = 0;
 	barsPerCycle = 0;
-	playMode = kNoteMode;
 	slicing = {};
 	cropUnit = CropSpec::Seconds;
 	selection.clear();
@@ -262,9 +244,8 @@ void Spools::process(const ProcessArgs& args) {
 	const Loop* l = exchange.acquire();
 	const bool clockConnected = inputs[CLOCK_INPUT].isConnected();
 	const bool edge = clockTrigger.process(inputs[CLOCK_INPUT].getVoltage(), 0.1f, 1.f);
-	float manualBpm = params[BPM_PARAM].getValue();
 	timebase.setPpqn(ppqn);
-	timebase.setFallbackBpm(manualBpm >= 1.f ? manualBpm : l ? l->bpm : 120.0);
+	timebase.setFallbackBpm(l ? l->bpm : 120.0);
 	timebase.process(clockConnected, edge, args.sampleTime);
 	currentBpm = float(timebase.bpm());
 	{
@@ -272,8 +253,7 @@ void Spools::process(const ProcessArgs& args) {
 		in.runConnected = inputs[RUN_INPUT].isConnected();
 		runTrigger.process(inputs[RUN_INPUT].getVoltage(), 0.1f, 1.f);
 		in.run = runTrigger.isHigh();
-		in.cont = contTrigger.process(inputs[CONT_INPUT].getVoltage(), 0.1f, 1.f);
-		in.bar = barTrigger.process(inputs[BAR_INPUT].getVoltage(), 0.1f, 1.f);
+		in.cont = resetTrigger.process(inputs[RESET_INPUT].getVoltage(), 0.1f, 1.f);
 		in.clocked = clockConnected;
 		in.clockEdge = edge;
 		float bb = barBeats;
@@ -281,14 +261,13 @@ void Spools::process(const ProcessArgs& args) {
 		transportState = transport.process(timebase.phase(), in, bar, barsPerCycle);
 	}
 
-	const int mode = playMode;
-	const bool transported = mode != kNoteMode;
-	const Pattern* pat = l ? l->pattern.get() : nullptr;
+	const int mode = int(params[MODE_PARAM].getValue());
+	const bool transported = mode == kLoopMode;
 	if (mode != wasMode) {  // switching modes: silence everything and start clean
-		for (int c = 0; c < kMaxVoices; c++) { voices[c].reset(); loopSeqs[c].reset(); patternSeqs[c].reset(); }
+		for (int c = 0; c < kMaxVoices; c++) { voices[c].reset(); loopSeqs[c].reset(); }
 		wasMode = mode;
 	}
-	// Loop and pattern modes: one transport voice per V/oct channel (each with its own offset); GATE is ignored.
+	// Loop mode: one transport voice per V/oct channel (each with its own offset); GATE is ignored.
 	const int channels = transported ? std::max(1, inputs[VOCT_INPUT].getChannels())
 		: std::max({1, inputs[VOCT_INPUT].getChannels(), inputs[GATE_INPUT].getChannels()});
 	for (int id = 0; id < OUTPUTS_LEN; id++) outputs[id].setChannels(channels);
@@ -299,27 +278,18 @@ void Spools::process(const ProcessArgs& args) {
 		return;
 	}
 
-	const size_t n = l->slices.size();
 	auto cv = [&](int input, int att, int c) { return inputs[input].getPolyVoltage(c) * params[att].getValue(); };
 	PhraseParams phrase;
-	phrase.regionStart = regionIndex(params[REGION_START_PARAM].getValue(), n);
-	phrase.regionEnd = regionIndex(params[REGION_END_PARAM].getValue(), n);
-	if (params[REGION_START_PARAM].getValue() == 0.f && params[REGION_END_PARAM].getValue() == 1.f)
-		phrase.regionStart = phrase.regionEnd = -1;  // knobs untouched: use the file's own region
+	phrase.regionStart = phrase.regionEnd = -1;  // the file's own region
 	phrase.direction = Direction(int(params[DIRECTION_PARAM].getValue()));
 	phrase.loopCount = int(params[LOOP_COUNT_PARAM].getValue());
 
 	if (paramDivider.process()) {  // knob-only values change slowly; per-voice CV is read every sample below
 		VoiceParams& g = globalParams;
 		g.tail = tailChoices()[std::min(size_t(params[TAIL_PARAM].getValue()), tailChoices().size() - 1)].mode;
-		g.duration = params[DURATION_PARAM].getValue();
 		g.quality = eco ? &SincTable::eco() : &SincTable::hq();
-		g.filter = FilterType(int(params[FILTER_TYPE_PARAM].getValue()));
-		g.filterEnvAmount = params[FILTER_ENV_AMOUNT_PARAM].getValue();
-		g.filterEnv = {envSeconds(params[FILTER_A_PARAM].getValue()), envSeconds(params[FILTER_D_PARAM].getValue()),
-			params[FILTER_S_PARAM].getValue(), envSeconds(params[FILTER_R_PARAM].getValue())};
-		g.ampEnv = {envSeconds(params[AMP_A_PARAM].getValue()), envSeconds(params[AMP_D_PARAM].getValue()),
-			params[AMP_S_PARAM].getValue(), envSeconds(params[AMP_R_PARAM].getValue())};
+		static const FilterType filters[] = {FilterType::Off, FilterType::LP24, FilterType::BP12, FilterType::HP12};
+		g.filter = filters[clamp(int(params[FILTER_TYPE_PARAM].getValue()), 0, 3)];
 		g.retriggerPerNote = retriggerPerNote;
 		g.loopXfade = loopXfade;
 		g.transientPreserve = transientPreserve;
@@ -334,17 +304,12 @@ void Spools::process(const ProcessArgs& args) {
 		phrase.region(*l, r0, rn);
 		phrase.startSlice = r0 + int(std::lround(clamp(startFrac, 0.f, 1.f) * float(rn - 1)));
 		phrase.length = int(clamp(std::round(params[LENGTH_PARAM].getValue() + cv(LENGTH_INPUT, LENGTH_ATT_PARAM, c) * 6.4f), 1.f, 64.f));
-		int q = int(clamp(std::round(params[QUANTIZE_PARAM].getValue() + cv(QUANTIZE_INPUT, QUANTIZE_ATT_PARAM, c) * 0.6f), 0.f, 6.f));
-		phrase.launchQuantize = kQuantizeBeats[q];
-
-		vp.startTrim = knob(START_TRIM_PARAM) + cv(START_TRIM_INPUT, START_TRIM_ATT_PARAM, c) * 0.05f;
-		vp.endTrim = knob(END_TRIM_PARAM) + cv(END_TRIM_INPUT, END_TRIM_ATT_PARAM, c) * 0.05f;
 		vp.pitch = knob(PITCH_PARAM) + cv(PITCH_INPUT, PITCH_ATT_PARAM, c) * 12.f;
 		float vol = std::max(0.f, knob(VOLUME_PARAM) + cv(VOLUME_INPUT, VOLUME_ATT_PARAM, c) * 0.2f);
 		vp.gain = 20.f * std::log10(std::max(vol, 1e-5f));
 		vp.cutoff = knob(CUTOFF_PARAM) + cv(CUTOFF_INPUT, CUTOFF_ATT_PARAM, c);
 		vp.res = clamp(knob(RES_PARAM) + cv(RES_INPUT, RES_ATT_PARAM, c) * 0.1f, 0.f, 1.f);
-		vp.overlap = clamp(knob(OVERLAP_PARAM) + cv(OVERLAP_INPUT, OVERLAP_ATT_PARAM, c) * 0.005f, 0.f, 0.1f);
+		vp.decay = clamp(knob(DECAY_PARAM) + cv(DECAY_INPUT, DECAY_ATT_PARAM, c) * 0.1f, 0.f, 1.f);
 
 		float gateV = inputs[GATE_INPUT].getVoltage(c);
 		bool rising = gateTriggers[c].process(gateV, 0.1f, 1.f);
@@ -352,50 +317,22 @@ void Spools::process(const ProcessArgs& args) {
 		int semis = voltsToSemitones(inputs[VOCT_INPUT].getVoltage(c));
 
 		const auto& ts = transportState;
-		VoiceOut o = mode == kLoopMode ? voices[c].play(loopSeqs[c].process(ts.loopBeat, ts.running, ts.reset, semis, *l, phrase), period, *l, vp, args.sampleRate)
-			: mode == kPatternMode ? voices[c].play(pat ? patternSeqs[c].process(ts.loopBeat, ts.running, ts.reset, semis, *l, *pat) : SeqEvent(),
-				period, *l, vp, args.sampleRate)
+		VoiceOut o = transported ? voices[c].play(loopSeqs[c].process(ts.loopBeat, ts.running, ts.reset, semis, *l, phrase), period, *l, vp, args.sampleRate)
 			: voices[c].process(beat, period, gate, rising, semis, *l, phrase, vp, args.sampleRate);
 		if (o.trig) trigPulses[c].trigger(1e-3f);
 		if (o.eoc) eocPulses[c].trigger(1e-3f);
 		outputs[LEFT_OUTPUT].setVoltage(5.f * o.left, c);
 		outputs[RIGHT_OUTPUT].setVoltage(5.f * o.right, c);
-		outputs[SEND_A_OUTPUT].setVoltage(5.f * o.sendA, c);
-		outputs[SEND_B_OUTPUT].setVoltage(5.f * o.sendB, c);
-		outputs[CV_A_OUTPUT].setVoltage(o.cvA, c);
-		outputs[CV_B_OUTPUT].setVoltage(o.cvB, c);
 		outputs[SLICE_OUTPUT].setVoltage(o.slice >= 0 ? semitonesToVolts(o.slice) : 0.f, c);
 		outputs[TRIG_OUTPUT].setVoltage(trigPulses[c].process(args.sampleTime) ? 10.f : 0.f, c);
 		outputs[EOC_OUTPUT].setVoltage(eocPulses[c].process(args.sampleTime) ? 10.f : 0.f, c);
-		outputs[AMP_ENV_OUTPUT].setVoltage(10.f * o.ampEnv, c);
-		outputs[FILTER_ENV_OUTPUT].setVoltage(10.f * o.filterEnv, c);
 		playingSlice[c] = o.playing ? o.slice : -1;
-		playingStep[c] = mode == kPatternMode ? patternSeqs[c].currentStep() : -1;
 		playheads[c] = o.playing ? float(voices[c].player().position()) : -1.f;
 	}
 	for (int c = channels; c < kMaxVoices; c++) {
 		if (playheads[c] >= 0.f) { voices[c].reset(); playheads[c] = -1.f; playingSlice[c] = -1; }
 		loopSeqs[c].reset();
-		patternSeqs[c].reset();
-		playingStep[c] = -1;
 	}
-}
-
-std::shared_ptr<const Loop> Spools::setPattern(std::shared_ptr<const Loop> base, Pattern p, const std::string& name, bool publishOnly) {
-	if (!base) return nullptr;
-	auto next = std::make_shared<Loop>(*base);
-	next->pattern = std::make_shared<const Pattern>(std::move(p));
-	if (publishOnly) publish(next);
-	else commitEdit(base, next, name);
-	return next;
-}
-
-void Spools::ensurePattern() {
-	auto l = loop();
-	if (!l || l->slices.empty() || l->pattern) return;
-	auto next = std::make_shared<Loop>(*l);
-	next->pattern = std::make_shared<const Pattern>(initFromLoop(*l));
-	exchange.replace(l, next);  // derived, like the features: no undo step
 }
 
 void Spools::onSave(const SaveEvent& e) {
@@ -429,10 +366,7 @@ json_t* sliceParamsToJson(const SliceParams& p) {
 	num("cutoff", p.cutoff);
 	num("res", p.res);
 	num("xfade", p.xfade);
-	num("sendA", p.sendA);
-	num("sendB", p.sendB);
-	num("cvA", p.cvA);
-	num("cvB", p.cvB);
+	num("decay", p.decay);
 	num("loopStart", p.loopStart);
 	num("loopEnd", p.loopEnd);
 	if (p.pingPong) json_object_set_new(j, "pingPong", json_true());
@@ -451,70 +385,12 @@ void sliceParamsFromJson(json_t* j, SliceParams& p) {
 	num("cutoff", p.cutoff);
 	num("res", p.res);
 	num("xfade", p.xfade);
-	num("sendA", p.sendA);
-	num("sendB", p.sendB);
-	num("cvA", p.cvA);
-	num("cvB", p.cvB);
+	num("decay", p.decay);
 	num("loopStart", p.loopStart);
 	num("loopEnd", p.loopEnd);
 	p.pingPong = json_is_true(json_object_get(j, "pingPong"));
 	p.reverse = json_is_true(json_object_get(j, "reverse"));
 	if (json_t* t = json_object_get(j, "tail")) p.tail = TailMode(clamp(int(json_integer_value(t)), 0, int(TailMode::Stretch)));
-}
-
-json_t* patternToJson(const Pattern& p) {
-	json_t* j = json_object();
-	json_object_set_new(j, "loopStart", json_integer(p.loopStart));
-	json_object_set_new(j, "loopEnd", json_integer(p.loopEnd));
-	json_object_set_new(j, "loopCount", json_integer(p.loopCount));
-	json_object_set_new(j, "direction", json_integer(int(p.direction)));
-	json_t* steps = json_array();
-	const PatternStep def;
-	for (const PatternStep& st : p.steps) {
-		json_t* js = json_object();
-		json_object_set_new(js, "slice", json_integer(st.slice));
-		json_object_set_new(js, "ticks", json_integer(st.ticks));
-		auto num = [&](const char* k, float v, float d) { if (v != d) json_object_set_new(js, k, json_real(v)); };
-		num("nudge", st.nudge, def.nudge);
-		num("duration", st.duration, def.duration);
-		num("pitch", st.pitch, def.pitch);
-		num("ratchetCurve", st.ratchetCurve, def.ratchetCurve);
-		num("velocity", st.velocity, def.velocity);
-		num("velocityRamp", st.velocityRamp, def.velocityRamp);
-		if (st.ratchets != 1) json_object_set_new(js, "ratchets", json_integer(st.ratchets));
-		if (st.reverse) json_object_set_new(js, "reverse", json_true());
-		json_array_append_new(steps, js);
-	}
-	json_object_set_new(j, "steps", steps);
-	return j;
-}
-
-Pattern patternFromJson(json_t* j) {
-	Pattern p;
-	auto integer = [](json_t* o, const char* k, int d) { json_t* x = json_object_get(o, k); return x ? int(json_integer_value(x)) : d; };
-	p.loopStart = std::max(0, integer(j, "loopStart", 0));
-	p.loopEnd = std::max(-1, integer(j, "loopEnd", -1));
-	p.loopCount = clamp(integer(j, "loopCount", 0), 0, 64);
-	p.direction = Direction(clamp(integer(j, "direction", 0), 0, 3));
-	size_t i;
-	json_t* js;
-	json_array_foreach(json_object_get(j, "steps"), i, js) {
-		if (i >= 64) break;
-		PatternStep st;
-		auto num = [&](const char* k, float& v, float lo, float hi) { if (json_t* x = json_object_get(js, k)) v = clamp(float(json_number_value(x)), lo, hi); };
-		st.slice = std::max(-1, integer(js, "slice", 0));
-		st.ticks = clamp(integer(js, "ticks", 4), 1, 32);
-		num("nudge", st.nudge, -1, 1);
-		num("duration", st.duration, 0.05f, 1);
-		num("pitch", st.pitch, -48, 48);
-		num("ratchetCurve", st.ratchetCurve, -1, 1);
-		num("velocity", st.velocity, 0, 1);
-		num("velocityRamp", st.velocityRamp, -1, 1);
-		st.ratchets = clamp(integer(js, "ratchets", 1), 1, 8);
-		st.reverse = json_is_true(json_object_get(js, "reverse"));
-		p.steps.push_back(st);
-	}
-	return p;
 }
 
 std::string splsChunk(const Loop& l) {
@@ -523,7 +399,6 @@ std::string splsChunk(const Loop& l) {
 	json_t* slices = json_array();
 	for (auto& s : l.slices) json_array_append_new(slices, sliceParamsToJson(s.p));
 	json_object_set_new(root, "slices", slices);
-	if (l.pattern) json_object_set_new(root, "pattern", patternToJson(*l.pattern));
 	char* text = json_dumps(root, JSON_COMPACT);
 	std::string out = text ? text : "";
 	free(text);
@@ -540,7 +415,6 @@ void applySpls(Loop& l) {
 	json_t* js;
 	json_array_foreach(json_object_get(root, "slices"), i, js)
 		if (i < l.slices.size()) sliceParamsFromJson(js, l.slices[i].p);
-	if (json_t* p = json_object_get(root, "pattern")) l.pattern = std::make_shared<const Pattern>(patternFromJson(p));
 	json_decref(root);
 }
 
@@ -555,7 +429,6 @@ json_t* Spools::dataToJson() {
 	json_object_set_new(root, "stretchTail", json_real(stretchTail));
 	json_object_set_new(root, "barBeats", json_real(barBeats));
 	json_object_set_new(root, "barsPerCycle", json_integer(barsPerCycle));
-	json_object_set_new(root, "mode", json_integer(playMode));
 	json_object_set_new(root, "displayPage", json_integer(displayPage));
 	json_object_set_new(root, "panelHp", json_integer(panelHp));
 	json_object_set_new(root, "viewStart", json_real(viewStart));
@@ -586,7 +459,6 @@ json_t* Spools::dataToJson() {
 		json_array_append_new(slices, js);
 	}
 	json_object_set_new(j, "slices", slices);
-	if (l->pattern) json_object_set_new(j, "pattern", patternToJson(*l->pattern));
 	json_object_set_new(root, "loop", j);
 	return root;
 }
@@ -604,7 +476,8 @@ void Spools::dataFromJson(json_t* root) {
 	if (json_t* x = json_object_get(root, "panelHp")) panelHp = spools::clampPanelHp(int(json_integer_value(x)));
 	if (json_t* x = json_object_get(root, "viewSpan")) viewSpan = clamp(float(json_number_value(x)), 0.001f, 1.f);
 	if (json_t* x = json_object_get(root, "viewStart")) viewStart = clamp(float(json_number_value(x)), 0.f, 1.f - viewSpan);
-	if (json_t* x = json_object_get(root, "mode")) playMode = clamp(int(json_integer_value(x)), 0, int(kPatternMode));
+	// Before 2.12 the mode was a setting rather than a panel selector.
+	if (json_t* x = json_object_get(root, "mode")) params[MODE_PARAM].setValue(json_integer_value(x) == kLoopMode ? 1.f : 0.f);
 	if (json_t* x = json_object_get(root, "barsPerCycle")) barsPerCycle = clamp(int(json_integer_value(x)), 0, 64);
 	if (json_t* js = json_object_get(root, "slicing")) {
 		slicing.mode = SliceMode(clamp(int(json_integer_value(json_object_get(js, "mode"))), 0, 2));
@@ -633,7 +506,6 @@ void Spools::dataFromJson(json_t* root) {
 		sliceParamsFromJson(js, s.p);
 		saved->slices.push_back(s);
 	}
-	if (json_t* p = json_object_get(j, "pattern")) saved->pattern = std::make_shared<const Pattern>(patternFromJson(p));
 	json_t* path = json_object_get(j, "path");
 	load(path ? json_string_value(path) : "", saved);
 	savedGeneration = generation + 1;  // the embedded file on disk already matches what we are loading

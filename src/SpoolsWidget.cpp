@@ -118,8 +118,7 @@ struct SliceKnob : TBase {
 };
 
 bool editsSlices(int id) {
-	for (int p : {Spools::START_TRIM_PARAM, Spools::END_TRIM_PARAM, Spools::PITCH_PARAM, Spools::VOLUME_PARAM,
-		Spools::OVERLAP_PARAM, Spools::CUTOFF_PARAM, Spools::RES_PARAM})
+	for (int p : {Spools::PITCH_PARAM, Spools::DECAY_PARAM, Spools::VOLUME_PARAM, Spools::CUTOFF_PARAM, Spools::RES_PARAM})
 		if (p == id) return true;
 	return false;
 }
@@ -232,16 +231,15 @@ struct SpoolsWidget : ModuleWidget {
 		const Column cols[] = {
 			{S::START_PARAM, S::START_ATT_PARAM, S::START_INPUT, "SLICE"},
 			{S::LENGTH_PARAM, S::LENGTH_ATT_PARAM, S::LENGTH_INPUT, "LENGTH"},
-			{S::START_TRIM_PARAM, S::START_TRIM_ATT_PARAM, S::START_TRIM_INPUT, "IN"},
-			{S::END_TRIM_PARAM, S::END_TRIM_ATT_PARAM, S::END_TRIM_INPUT, "OUT"},
 			{S::PITCH_PARAM, S::PITCH_ATT_PARAM, S::PITCH_INPUT, "PITCH"},
+			{S::DECAY_PARAM, S::DECAY_ATT_PARAM, S::DECAY_INPUT, "DECAY"},
 			{S::VOLUME_PARAM, S::VOLUME_ATT_PARAM, S::VOLUME_INPUT, "LEVEL"},
-			{S::OVERLAP_PARAM, S::OVERLAP_ATT_PARAM, S::OVERLAP_INPUT, "XFADE"},
-			{S::DURATION_PARAM, -1, -1, "DUR"},
-			{S::QUANTIZE_PARAM, S::QUANTIZE_ATT_PARAM, S::QUANTIZE_INPUT, "QUANT"},
-			{S::BPM_PARAM, -1, -1, "BPM"},
+			{S::MODE_PARAM, -1, -1, "MODE"},
+			{S::TAIL_PARAM, -1, -1, "TAIL"},
+			{S::DIRECTION_PARAM, -1, -1, "DIR"},
+			{S::SLICE_PARAM, -1, -1, "SLICE"},
 		};
-		for (int i = 0; i < 10; i++) {
+		for (int i = 0; i < 9; i++) {
 			if (editsSlices(cols[i].param)) addParam(createParamCentered<SliceKnob<RoundBlackKnob>>(Vec(col(i), kRow1), module, cols[i].param));
 			else addParam(createParamCentered<RoundBlackKnob>(Vec(col(i), kRow1), module, cols[i].param));
 			labels->labels.push_back({col(i), kRow1 - 24, cols[i].label});
@@ -250,12 +248,6 @@ struct SpoolsWidget : ModuleWidget {
 				addInput(createInputCentered<ThemedPJ301MPort>(Vec(col(i), kCvY), module, cols[i].input));
 			}
 		}
-		// Region knobs sit under the two columns without CV; direction, tail and loop count are in the menu.
-		addParam(createParamCentered<RoundSmallBlackKnob>(Vec(col(7), kCvY - 6), module, S::REGION_START_PARAM));
-		labels->labels.push_back({col(7), kAttY, "FROM"});
-		addParam(createParamCentered<RoundSmallBlackKnob>(Vec(col(9), kCvY - 6), module, S::REGION_END_PARAM));
-		labels->labels.push_back({col(9), kAttY, "TO"});
-
 		// Tone strip: groups of controls with one label centred over each group.
 		float x = 32;
 		auto group = [&](const char* label, std::vector<std::function<void(Vec)>> items) {
@@ -275,39 +267,20 @@ struct SpoolsWidget : ModuleWidget {
 		group("FILTER", {knob(S::FILTER_TYPE_PARAM)});
 		group("CUTOFF", {knob(S::CUTOFF_PARAM), trim(S::CUTOFF_ATT_PARAM), jack(S::CUTOFF_INPUT)});
 		group("RES", {knob(S::RES_PARAM), trim(S::RES_ATT_PARAM), jack(S::RES_INPUT)});
-		group("F.ENV", {knob(S::FILTER_ENV_AMOUNT_PARAM)});
-		auto adsr = [&](const char* label, int first) {
-			static const char* letters[] = {"A", "D", "S", "R"};
-			for (int i = 0; i < 4; i++) labels->labels.push_back({x + kStripStep * i, kStripY + 24, letters[i]});
-			group(label, {knob(first), knob(first + 1), knob(first + 2), knob(first + 3)});
-		};
-		adsr("FILTER ENV", S::FILTER_A_PARAM);
-		adsr("AMP ENV", S::AMP_A_PARAM);
 
-		const int ins[] = {S::VOCT_INPUT, S::GATE_INPUT, S::CLOCK_INPUT, S::RUN_INPUT, S::CONT_INPUT, S::BAR_INPUT};
-		const char* inLabels[] = {"V/OCT", "GATE", "CLOCK", "RUN", "CONT", "BAR"};
-		for (int i = 0; i < 6; i++) {
+		const int ins[] = {S::VOCT_INPUT, S::GATE_INPUT, S::CLOCK_INPUT, S::RUN_INPUT, S::RESET_INPUT};
+		const char* inLabels[] = {"V/OCT", "GATE", "CLOCK", "RUN", "RESET"};
+		for (int i = 0; i < 5; i++) {
 			float x = 32 + 40 * i;
 			addInput(createInputCentered<ThemedPJ301MPort>(Vec(x, kBottomY), module, ins[i]));
 			labels->labels.push_back({x, kBottomY - 18, inLabels[i]});
 		}
-		const int outs[] = {S::LEFT_OUTPUT, S::RIGHT_OUTPUT, S::SLICE_OUTPUT, S::TRIG_OUTPUT, S::EOC_OUTPUT,
-			S::AMP_ENV_OUTPUT, S::FILTER_ENV_OUTPUT};
-		const char* outLabels[] = {"L", "R", "SLICE", "TRIG", "EOC", "AENV", "FENV"};
-		for (int i = 0; i < 7; i++) {
+		const int outs[] = {S::LEFT_OUTPUT, S::RIGHT_OUTPUT, S::SLICE_OUTPUT, S::TRIG_OUTPUT, S::EOC_OUTPUT};
+		const char* outLabels[] = {"L", "R", "SLICE", "TRIG", "EOC"};
+		for (int i = 0; i < 5; i++) {
 			float x = 292 + 36 * i;
 			addOutput(createOutputCentered<ThemedPJ301MPort>(Vec(x, kBottomY), module, outs[i]));
 			labels->labels.push_back({x, kBottomY - 18, outLabels[i]});
-		}
-		// Per-slice outputs: each slice sets its own level into them on the SLICE page.
-		const int sliceOuts[] = {S::SEND_A_OUTPUT, S::SEND_B_OUTPUT, S::CV_A_OUTPUT, S::CV_B_OUTPUT};
-		const char* sliceLabels[] = {"SEND A", "SEND B", "CV A", "CV B"};
-		for (int i = 0; i < 4; i++) {
-			const float y = kSliceColY0 + kSliceColStep * float(i);
-			auto* port = createOutputCentered<ThemedPJ301MPort>(Vec(box.size.x - kSliceColInset, y), module, sliceOuts[i]);
-			addOutput(port);
-			rightColumn.push_back(port);
-			labels->labels.push_back({kSliceColInset, y - 18, sliceLabels[i], true});
 		}
 		addChild(labels);
 
@@ -341,47 +314,9 @@ struct SpoolsWidget : ModuleWidget {
 			}
 			m->flushHistory();
 			m->ensureFeatures();
-			m->ensurePattern();
 			m->syncSelectionKnobs();
 		}
 		ModuleWidget::step();
-	}
-
-	// Pattern mode's menu actions (DESIGN §11); each is one undo step.
-	static void patternMenu(Menu* menu, Spools* m) {
-		auto l = m->loop();
-		if (!l || !l->pattern) { menu->addChild(createMenuLabel("Load a sample first")); return; }
-		auto act = [=](const char* name, std::function<spools::Pattern(const spools::Pattern&)> f) {
-			menu->addChild(createMenuItem(name, "", [=] {
-				if (auto cur = m->loop(); cur && cur->pattern) m->setPattern(cur, f(*cur->pattern), name);
-			}));
-		};
-		act("Init from loop", [=](const spools::Pattern&) { return spools::initFromLoop(*m->loop()); });
-		act("Shuffle slices", [](const spools::Pattern& p) { return spools::shuffled(p, uint32_t(random::u32())); });
-		act("Reverse steps", [](const spools::Pattern& p) { return spools::reversed(p); });
-		act("Add rest at end", [](const spools::Pattern& p) { return spools::withStepInserted(p, p.steps.size(), {-1, 4}); });
-		act("Delete selected step", [=](const spools::Pattern& p) { return spools::withStepRemoved(p, size_t(std::max(0, m->patternStep))); });
-		act("Play every step", [](const spools::Pattern& p) { auto q = p; q.loopStart = 0; q.loopEnd = -1; return q; });
-		menu->addChild(createIndexSubmenuItem("Direction", {"Forward", "Reverse", "Ping-pong", "Random"},
-			[=] { auto c = m->loop(); return c && c->pattern ? size_t(c->pattern->direction) : 0; },
-			[=](size_t i) {
-				auto c = m->loop();
-				if (!c || !c->pattern) return;
-				auto q = *c->pattern;
-				q.direction = spools::Direction(i);
-				m->setPattern(c, q, "pattern direction");
-			}));
-		std::vector<std::string> counts = {"∞"};
-		for (int i = 1; i <= 16; i++) counts.push_back(std::to_string(i));
-		menu->addChild(createIndexSubmenuItem("Loop count", counts,
-			[=] { auto c = m->loop(); return c && c->pattern ? size_t(std::min(c->pattern->loopCount, 16)) : 0; },
-			[=](size_t i) {
-				auto c = m->loop();
-				if (!c || !c->pattern) return;
-				auto q = *c->pattern;
-				q.loopCount = int(i);
-				m->setPattern(c, q, "pattern loop count");
-			}));
 	}
 
 	void appendContextMenu(Menu* menu) override {
@@ -394,7 +329,6 @@ struct SpoolsWidget : ModuleWidget {
 		}));
 		menu->addChild(createSubmenuItem("Crop", "", [=](Menu* sub) { cropMenu(sub, m); }));
 		menu->addChild(createSubmenuItem("Loop tempo", "", [=](Menu* sub) { tempoMenu(sub, m); }));
-		menu->addChild(createSubmenuItem("Pattern", "", [=](Menu* sub) { patternMenu(sub, m); }));
 		menu->addChild(new MenuSeparator);
 		appendSettingsMenus(menu, m);
 	}

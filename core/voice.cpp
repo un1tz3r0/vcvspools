@@ -15,7 +15,6 @@ void Voice::reset() {
 	sliceOf[0] = sliceOf[1] = -1;
 	amp[0].reset();
 	amp[1].reset();
-	fenv.reset();
 	quiet = 0;
 	filterSet = {};
 }
@@ -27,13 +26,13 @@ SlicePlayer::LoopPoints loopPoints(const Loop& l, size_t i, const SlicePlayer::S
 	lp.pingPong = s.p.pingPong;
 	lp.xfade = vp.loopXfade * sr;
 	const bool known = l.features && i < l.features->size();
-	if (tail == TailMode::AutoLoop && known && (*l.features)[i].loop.score > 0) {
-		lp.start = from + double((*l.features)[i].loop.start);
-		lp.end = from + double((*l.features)[i].loop.end);
-	}
-	else if (tail != TailMode::AutoLoop && s.p.hasLoopPoints()) {
+	if (tail != TailMode::AutoLoop && s.p.hasLoopPoints()) {
 		lp.start = from + s.p.loopStart * sr;
 		lp.end = from + s.p.loopEnd * sr;
+	}
+	else if (known && (*l.features)[i].loop.score > 0) {
+		lp.start = from + double((*l.features)[i].loop.start);
+		lp.end = from + double((*l.features)[i].loop.end);
 	}
 	else {
 		lp.start = known ? from + double((*l.features)[i].transientEnd) : span.start + (span.end - span.start) / 4;
@@ -72,18 +71,12 @@ void Voice::begin(const SeqEvent& e, double slotSeconds, const Loop& l, const Vo
 	players[cur].stop(r.fade);
 	const int prev = cur;
 	cur ^= 1;
-	if (phraseStart || !vp.retriggerPerNote) {
-		amp[cur].trigger(true);  // a fresh player starts silent anyway; its own declick covers the edge
-		fenv.trigger();
-	}
+	env[cur] = decayEnvelope(r.decay);
+	if (phraseStart || !vp.retriggerPerNote) amp[cur].trigger(true);  // a fresh player starts silent anyway
 	else amp[cur] = amp[prev];  // the note's envelope carries on into the next slice
 
 	auto span = SlicePlayer::span(*l.audio, s.start, l.sliceEnd(size_t(slice)), r.startTrim, r.endTrim, r.reverse);
 	pitch.snap(r.pitch);  // a new slice starts at its own pitch; only changes while it plays glide
-	send[0].snap(s.p.sendA);
-	send[1].snap(s.p.sendB);
-	cv[0] = s.p.cvA;
-	cv[1] = s.p.cvB;
 	velocity[cur] = e.gain;
 	gain[cur].snap(dbToGain(r.gain) * e.gain);
 	if (sliceOf[0] < 0 && sliceOf[1] < 0) { cutoff.snap(r.cutoff); res.snap(r.res); }  // first note: no sweep in
@@ -141,16 +134,9 @@ VoiceOut Voice::play(const SeqEvent& e, double beatPeriod, const Loop& l, const 
 	}
 
 	const float dt = 1.f / engineRate;
-	const float fe = fenv.process(vp.filterEnv, dt);
 	if (quiet >= kQuietAfter && !players[0].active() && !players[1].active()) {
-		// Nothing has sounded for a while and the filter has rung out: only the envelope outputs move.
-		amp[0].process(vp.ampEnv, dt);
-		amp[1].process(vp.ampEnv, dt);
-		out.ampEnv = amp[cur].value();
-		out.filterEnv = fe;
+		// Nothing has sounded for a while and the filter has rung out.
 		out.slice = lastSlice;
-		out.cvA = cv[0];
-		out.cvB = cv[1];
 		controlCountdown = targetCountdown = 0;  // refresh everything on the next sound
 		return out;
 	}
@@ -163,14 +149,12 @@ VoiceOut Voice::play(const SeqEvent& e, double beatPeriod, const Loop& l, const 
 		const float c = glideCoef;
 		gain[0].step(c);
 		gain[1].step(c);
-		send[0].step(c);
-		send[1].step(c);
 		const float st = pitch.step(c);
 		if (players[cur].active() && st != lastPitch) {
 			lastPitch = st;
 			players[cur].setRate(rateBase * semitonesToRatio(st));
 		}
-		const float fc = cutoff.step(c) + vp.filterEnvAmount * fe, fr = res.step(c);
+		const float fc = cutoff.step(c), fr = res.step(c);
 		if (vp.filter != filterSet.type || fc != filterSet.cutoff || fr != filterSet.res || engineRate != filterSet.rate) {
 			filterSet = {vp.filter, fc, fr, engineRate};
 			filter.set(vp.filter, fc, fr, engineRate);
@@ -180,23 +164,16 @@ VoiceOut Voice::play(const SeqEvent& e, double beatPeriod, const Loop& l, const 
 
 	float a, b, l0 = 0, r0 = 0;
 	for (int k = 0; k < 2; k++) {
-		float env = amp[k].process(vp.ampEnv, dt);
+		float e = amp[k].process(env[k], dt);
 		if (!players[k].active()) continue;
-		if (amp[k].idle()) { players[k].kill(); continue; }  // released to -60 dB
+		if (amp[k].idle() || (env[k].s == 0 && amp[k].state() == Adsr::Sustain)) { players[k].kill(); continue; }  // decayed to silence
 		if (!players[k].process(a, b)) continue;
-		float g = gain[k].value * env;
+		float g = gain[k].value * e;
 		l0 += a * panL[k] * g;
 		r0 += b * panR[k] * g;
 	}
-	out.ampEnv = amp[cur].value();
-	out.filterEnv = fe;
 	out.left = filter.process(0, l0);
 	out.right = filter.process(1, r0);
-	const float mono = 0.5f * (out.left + out.right);
-	out.sendA = mono * send[0].value;
-	out.sendB = mono * send[1].value;
-	out.cvA = cv[0];
-	out.cvB = cv[1];
 	out.slice = lastSlice;
 	out.playing = players[0].active() || players[1].active();
 	quiet = !out.playing && std::fabs(out.left) + std::fabs(out.right) < 1e-6f ? quiet + 1 : 0;
@@ -211,19 +188,11 @@ void Voice::updateTargets(const Loop& l, const VoiceParams& vp) {
 	const SliceParams& sp = lastSlice >= 0 && size_t(lastSlice) < l.slices.size() ? l.slices[size_t(lastSlice)].p : none;
 	const Resolved r = resolve(vp, sp);
 	pitch.target = std::clamp(r.pitch + eventPitch, -48.f, 48.f);
-	send[0].target = std::clamp(sp.sendA, 0.f, 1.f);
-	send[1].target = std::clamp(sp.sendB, 0.f, 1.f);
-	if (lastSlice >= 0) { cv[0] = std::clamp(sp.cvA, -10.f, 10.f); cv[1] = std::clamp(sp.cvB, -10.f, 10.f); }
 	cutoff.target = r.cutoff;
 	res.target = r.res;
 }
 
-// The amp envelope's release replaces the old fixed fade; it is never shorter than the overlap or a declick.
-void Voice::noteOff(const VoiceParams& vp) {
-	const float fade = std::max(vp.overlap, SlicePlayer::kDeclick);
-	if (vp.ampEnv.r < fade) players[cur].stop(fade);
-	else amp[cur].release();
-	fenv.release();
-}
+// A note's end fades the slice over the overlap time, never shorter than a declick.
+void Voice::noteOff(const VoiceParams& vp) { players[cur].stop(std::max(vp.overlap, SlicePlayer::kDeclick)); }
 
 }

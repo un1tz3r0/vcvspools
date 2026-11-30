@@ -2,7 +2,7 @@
 #include <functional>
 #include "Spools.hpp"
 
-// One global option, shared by the context menu and the display's Settings page so both stay in step.
+// One global option in the context menu.
 struct Setting {
 	const char* group;
 	std::string name;
@@ -15,5 +15,3 @@ struct Setting {
 std::vector<Setting> moduleSettings(Spools* m);
 // Adds one submenu per setting group ("Playback", "Slicing", ...) to a context menu.
 void appendSettingsMenus(ui::Menu* menu, Spools* m);
-// A popup menu of a setting's options at the mouse.
-void openSettingMenu(const Setting& s);

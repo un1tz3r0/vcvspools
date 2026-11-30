@@ -51,7 +51,6 @@ struct LoopPage : Page {
 	size_t dragIndex = 0;
 	std::shared_ptr<const Loop> dragBase, dragResult;
 	float scrollAnchor = 0;
-	float regionBefore[2] = {};
 
 	// Crop view: the whole source file, the crop as a bright window with handles. Edits preview here and
 	// apply (re-slicing plain audio) when the mouse is released.
@@ -165,13 +164,7 @@ struct LoopPage : Page {
 
 	const char* title() const override { return "LOOP"; }
 
-	static void region(Spools* m, const Loop& l, int& r0, int& rn) {
-		PhraseParams p;
-		const size_t n = l.slices.size();
-		float fs = m->params[Spools::REGION_START_PARAM].getValue(), fe = m->params[Spools::REGION_END_PARAM].getValue();
-		if (fs != 0.f || fe != 1.f) { p.regionStart = m->regionIndex(fs, n); p.regionEnd = m->regionIndex(fe, n); }
-		p.region(l, r0, rn);
-	}
+	static void region(Spools*, const Loop& l, int& r0, int& rn) { PhraseParams().region(l, r0, rn); }
 
 	// Grid snap for edits: the slicing grid at the loop's tempo, off while Alt is held.
 	static size_t snap(Spools* m, const Loop& l, double f) {
@@ -213,8 +206,6 @@ struct LoopPage : Page {
 		// Region handles along the top edge.
 		int r0, rn;
 		region(m, l, r0, rn);
-		regionBefore[0] = m->params[Spools::REGION_START_PARAM].getValue();
-		regionBefore[1] = m->params[Spools::REGION_END_PARAM].getValue();
 		if (pos.y < g.top + kHandleBand) {
 			float ra = g.x(double(l.slices[size_t(r0)].start)), rb = g.x(double(l.sliceEnd(size_t(r0 + rn - 1))));
 			if (std::fabs(pos.x - ra) <= kGrab * 2) { drag = Drag::RegionStart; return true; }
@@ -265,16 +256,16 @@ struct LoopPage : Page {
 				break;
 			case Drag::RegionStart:
 			case Drag::RegionEnd: {
-				const size_t n = l.slices.size();
 				size_t i = sliceAt(l, size_t(f + (drag == Drag::RegionEnd ? 0 : sr * 0.001)));
 				int r0, rn;
 				region(m, l, r0, rn);
 				size_t a = drag == Drag::RegionStart ? i : size_t(r0), b = drag == Drag::RegionEnd ? i : size_t(r0 + rn - 1);
 				if (a > b) std::swap(a, b);
-				float d = n > 1 ? float(n - 1) : 1.f;
-				m->params[Spools::REGION_START_PARAM].setValue(float(a) / d);
-				m->params[Spools::REGION_END_PARAM].setValue(float(b) / d);
-				return true;
+				auto next = std::make_shared<Loop>(l);
+				next->regionStart = a;
+				next->regionEnd = b;
+				dragResult = next;
+				break;
 			}
 			case Drag::TrimStart:
 			case Drag::TrimEnd: {
@@ -295,21 +286,9 @@ struct LoopPage : Page {
 		if (ctx.module && previewing && dragBase && (cropPreview.start != dragBase->crop.start || cropPreview.end != dragBase->crop.end))
 			ctx.module->setCrop(cropPreview);
 		previewing = false;
-		if (ctx.module && dragResult != dragBase && (drag == Drag::Boundary || drag == Drag::TrimStart || drag == Drag::TrimEnd))
-			ctx.module->commitEdit(dragBase, dragResult, drag == Drag::Boundary ? "move slice" : "trim slice");
-		if (ctx.module && (drag == Drag::RegionStart || drag == Drag::RegionEnd)) {
-			auto* all = new history::ComplexAction;
-			all->name = "move region";
-			for (int k = 0; k < 2; k++) {
-				auto* h = new history::ParamChange;
-				h->moduleId = ctx.module->id;
-				h->paramId = k ? Spools::REGION_END_PARAM : Spools::REGION_START_PARAM;
-				h->oldValue = regionBefore[k];
-				h->newValue = ctx.module->params[h->paramId].getValue();
-				all->push(h);
-			}
-			APP->history->push(all);
-		}
+		static const char* names[] = {"", "move slice", "move region", "move region", "trim slice", "trim slice"};
+		if (ctx.module && dragResult && dragResult != dragBase && drag >= Drag::Boundary && drag <= Drag::TrimEnd)
+			ctx.module->commitEdit(dragBase, dragResult, names[int(drag)]);
 		drag = Drag::None;
 		dragBase = dragResult = nullptr;
 	}
@@ -379,8 +358,7 @@ struct LoopPage : Page {
 		ctx.text(right, hy, NVG_ALIGN_RIGHT | NVG_ALIGN_BASELINE, kReadout, kDim, info);
 		right -= nvgTextBounds(vg, 0, 0, info.c_str(), nullptr, nullptr) + 8;
 		if (loop->origin == Origin::Rex) right = badge(ctx, right, hy, "REX unofficial", kAccent) - 6;
-		if (module->playMode != Spools::kNoteMode)
-			right = badge(ctx, right, hy, module->playMode == Spools::kLoopMode ? "LOOP MODE" : "PATTERN MODE", kText) - 6;
+		if (module->params[Spools::MODE_PARAM].getValue() == Spools::kLoopMode) right = badge(ctx, right, hy, "LOOP MODE", kText) - 6;
 		nvgSave(vg);
 		nvgScissor(vg, ax, ay, right - ax - 4, kHeader);
 		ctx.text(ax + kPad, hy, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, kReadout, kText, name);

@@ -46,7 +46,7 @@ It builds `core/` with Rack's flags (`-O3 -march=nehalem -funsafe-math-optimizat
 | Stretch, eco | 3.8 | 49 |
 | Idle (no gate) | 1.2 | 15 |
 
-What keeps it there: one sinc kernel lookup per frame for both channels, the kernel's cutoff band cached per rate, fixed-size dot products the compiler vectorises, envelope and glide coefficients computed only when their inputs change, the filter re-tuned only when its cutoff, resonance or type moves, a Hann table for grains, and voices that have been silent for 0.1 s skipping everything but their envelopes.
+What keeps it there: one sinc kernel lookup per frame for both channels, the kernel's cutoff band cached per rate, fixed-size dot products the compiler vectorises, envelope and glide coefficients computed only when their inputs change, the filter re-tuned only when its cutoff, resonance or type moves, a Hann table for grains, and voices that have been silent for 0.1 s skipping their DSP entirely.
 
 ## Workflow
 

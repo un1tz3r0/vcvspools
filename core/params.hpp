@@ -12,6 +12,7 @@ struct Resolved {
 	float gain;                // dB
 	float pan, pitch, cutoff, res;
 	float fade;                // seconds the outgoing slice keeps sounding (overlap + per-slice xfade)
+	float decay;               // 0..1, 1 = the slice plays out
 	bool reverse;
 	TailMode tail;
 };
@@ -27,6 +28,7 @@ Resolved resolve(const G& g, const SliceParams& s) {
 		std::clamp(g.cutoff + s.cutoff, -6.f, 8.f),
 		std::clamp(g.res + s.res, 0.f, 1.f),
 		std::clamp(g.overlap + s.xfade, 0.f, 0.25f),
+		std::clamp(g.decay + s.decay, 0.f, 1.f),
 		g.reverse != s.reverse,
 		s.tail == TailMode::Inherit ? g.tail : s.tail,
 	};
