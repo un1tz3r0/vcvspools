@@ -22,6 +22,7 @@ struct SavedLoop {
 	int meterNum = 4, meterDen = 4;
 	std::vector<spools::Slice> slices;
 	size_t regionStart = 0, regionEnd = 0;
+	int sliced = -1;  // spools::SliceSource, or -1 when the patch predates 2.13
 };
 
 json_t* sliceParamsToJson(const spools::SliceParams& p);
@@ -107,20 +108,24 @@ struct Spools : Module {
 	const spools::Loop* shownLoop = nullptr;
 	float shown[PARAMS_LEN] = {};
 	// Publishes an edited loop and records it for undo; `before` is what undo goes back to.
+	// `sliceBefore`/`sliceAfter`, when set, are SLICE selector positions that undo and redo restore with the loop.
 	void commitEdit(std::shared_ptr<const spools::Loop> before, std::shared_ptr<const spools::Loop> after, const std::string& name,
-		bool publishIt = true);
+		bool publishIt = true, int sliceBefore = -1, int sliceAfter = -1);
 	// Runs a slow edit (re-slice, crop, ...) on the worker; it becomes undoable once flushHistory() sees it.
-	void postEdit(const char* name, std::function<std::shared_ptr<spools::Loop>(const spools::Loop&)> edit);
+	void postEdit(const char* name, std::function<std::shared_ptr<spools::Loop>(const spools::Loop&)> edit,
+		int sliceBefore = -1, int sliceAfter = -1);
 	void flushHistory();  // UI thread
 	// Analyses slices for the tail modes in the background whenever the slice list changes (UI thread).
 	void ensureFeatures();
 	const spools::Loop* featuresFor = nullptr;
-	struct FinishedEdit { const char* name; std::shared_ptr<const spools::Loop> before, after; };
+	struct FinishedEdit { const char* name; std::shared_ptr<const spools::Loop> before, after; int sliceBefore, sliceAfter; };
 	std::mutex editsMutex;
 	std::vector<FinishedEdit> finishedEdits;    // automatic CONT every N bars; 0 = never
 	spools::SliceSettings slicing;  // UI thread only; workers get a copy. Mode and grid follow the SLICE selector.
 	// The slicing settings with the SLICE selector applied; `enabled` is false when it is OFF.
 	spools::SliceSettings slicingNow(bool* enabled = nullptr);
+	int sliceSeen = -1;  // SLICE selector position last acted on (UI thread)
+	void watchSliceSelector();  // UI thread: turning SLICE re-slices the loop
 	spools::CropSpec::Unit cropUnit = spools::CropSpec::Seconds;  // unit shown in the crop fields
 	spools::TapTempo tapTempo;
 
@@ -155,7 +160,7 @@ struct Spools : Module {
 	void publish(std::shared_ptr<const spools::Loop> loop);
 	std::shared_ptr<const spools::Loop> loop() { return exchange.latest(); }
 	void sliceEvenly(size_t count);
-	void reslice();  // re-runs auto-slicing with the current settings
+	void reslice(int sliceBefore = -1, int sliceAfter = -1);  // re-slices with the SLICE selector; OFF leaves one slice
 	void setCrop(spools::Range crop);  // plain audio is re-sliced, other files keep their slices inside the crop
 	void setLoopBpm(double bpm);
 };

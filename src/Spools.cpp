@@ -1,6 +1,7 @@
 #include "Spools.hpp"
 #include <cmath>
 #include "core/file.hpp"
+#include "core/library.hpp"
 #include "core/riff.hpp"
 #include "core/units.hpp"
 
@@ -108,10 +109,14 @@ void Spools::load(const std::string& path, std::shared_ptr<SavedLoop> saved) {
 			for (size_t i = 0; i < r->slices.size() && i < saved->slices.size(); i++) r->slices[i].p = saved->slices[i].p;
 			r->regionStart = std::min(saved->regionStart, r->slices.size() - 1);
 			r->regionEnd = std::min(std::max(saved->regionEnd, r->regionStart), r->slices.size() - 1);
+			r->sliced = saved->sliced >= 0 ? SliceSource(saved->sliced) : l->sliced;
 			l = r;
 		}
-		else if (l && !l->spls.empty()) applySpls(*l);  // a file Spools saved: its slice settings
-		else if (l && l->origin == Origin::Plain && autoSlicing) l = autoSlice(*l, slicing);
+		else if (l) switch (sliceSource(false, l->origin, autoSlicing)) {
+			case SliceSource::File: if (!l->spls.empty()) applySpls(*l); break;  // a file Spools saved: its slice settings
+			case SliceSource::Auto: l = autoSlice(*l, slicing); break;
+			default: break;
+		}
 		if (l) {
 			if (fromEmbed) l->sourcePath = path;
 			publish(l);
@@ -122,15 +127,15 @@ void Spools::load(const std::string& path, std::shared_ptr<SavedLoop> saved) {
 	});
 }
 
-void Spools::postEdit(const char* name, std::function<std::shared_ptr<Loop>(const Loop&)> edit) {
+void Spools::postEdit(const char* name, std::function<std::shared_ptr<Loop>(const Loop&)> edit, int sliceBefore, int sliceAfter) {
 	auto cur = loop();
 	if (!cur) return;
-	worker->post([this, cur, name, edit] {
+	worker->post([this, cur, name, edit, sliceBefore, sliceAfter] {
 		std::shared_ptr<const Loop> next = edit(*cur);
 		if (!next) return;
 		publish(next);
 		std::lock_guard<std::mutex> lock(editsMutex);
-		finishedEdits.push_back({name, cur, next});
+		finishedEdits.push_back({name, cur, next, sliceBefore, sliceAfter});
 	});
 }
 
@@ -140,7 +145,7 @@ void Spools::flushHistory() {
 		std::lock_guard<std::mutex> lock(editsMutex);
 		done.swap(finishedEdits);
 	}
-	for (auto& e : done) commitEdit(e.before, e.after, e.name, false);  // already published; this only records it
+	for (auto& e : done) commitEdit(e.before, e.after, e.name, false, e.sliceBefore, e.sliceAfter);  // already published; this only records it
 }
 
 void Spools::ensureFeatures() {
@@ -170,19 +175,43 @@ SliceSettings Spools::slicingNow(bool* enabled) {
 	return s;
 }
 
-void Spools::reslice() {
-	postEdit("re-slice", [s = slicingNow()](const Loop& cur) {
-		auto l = autoSlice(cur, s);
+void Spools::reslice(int sliceBefore, int sliceAfter) {
+	bool on;
+	const SliceSettings s = slicingNow(&on);
+	postEdit("re-slice", [s, on](const Loop& cur) {
+		auto l = on ? autoSlice(cur, s) : spools::sliceEvenly(cur, 1);
+		if (!on) l->sliced = SliceSource::Whole;
 		l->regionStart = std::min(cur.regionStart, l->slices.size() - 1);
 		l->regionEnd = std::min(std::max(cur.regionEnd, l->regionStart), l->slices.size() - 1);
 		return l;
-	});
+	}, sliceBefore, sliceAfter);
+}
+
+void Spools::watchSliceSelector() {
+	const int v = int(params[SLICE_PARAM].getValue());
+	if (sliceSeen < 0 || loading || !loop()) sliceSeen = v;
+	if (v == sliceSeen || APP->event->getDraggedWidget()) return;
+	int before = sliceSeen;
+	sliceSeen = v;
+	// Fold Rack's own "change parameter" step into the re-slice, so turning SLICE is a single undo step.
+	if (auto* h = APP->history; h && h->actionIndex > 0) {
+		auto* pc = dynamic_cast<history::ParamChange*>(h->actions[h->actionIndex - 1]);
+		if (pc && pc->moduleId == id && pc->paramId == SLICE_PARAM) {
+			before = int(pc->oldValue);
+			if (h->savedIndex == h->actionIndex) h->savedIndex = -1;
+			h->actions.erase(h->actions.begin() + --h->actionIndex);
+			delete pc;
+		}
+	}
+	reslice(before, v);
 }
 
 void Spools::setCrop(Range crop) {
-	postEdit("crop", [crop, s = slicingNow()](const Loop& cur) {
+	bool on;
+	const SliceSettings s = slicingNow(&on);
+	postEdit("crop", [crop, s, on](const Loop& cur) {
 		auto l = recrop(cur, crop);
-		return l->origin == Origin::Plain ? autoSlice(*l, s) : l;
+		return on && l->origin == Origin::Plain ? autoSlice(*l, s) : l;
 	});
 }
 
@@ -202,15 +231,20 @@ namespace {
 // Undo/redo of a slice-map edit: both versions share their audio, so this costs only the slice lists.
 struct LoopEditAction : history::ModuleAction {
 	std::shared_ptr<const Loop> before, after;
-	void apply(std::shared_ptr<const Loop> l) {
-		if (auto* m = dynamic_cast<Spools*>(APP->engine->getModule(moduleId))) m->publish(l);
+	int sliceBefore = -1, sliceAfter = -1;
+	void apply(std::shared_ptr<const Loop> l, int slice) {
+		auto* m = dynamic_cast<Spools*>(APP->engine->getModule(moduleId));
+		if (!m) return;
+		m->publish(l);
+		if (slice >= 0) m->params[Spools::SLICE_PARAM].setValue(float(m->sliceSeen = slice));
 	}
-	void undo() override { apply(before); }
-	void redo() override { apply(after); }
+	void undo() override { apply(before, sliceBefore); }
+	void redo() override { apply(after, sliceAfter); }
 };
 }
 
-void Spools::commitEdit(std::shared_ptr<const Loop> before, std::shared_ptr<const Loop> after, const std::string& name, bool publishIt) {
+void Spools::commitEdit(std::shared_ptr<const Loop> before, std::shared_ptr<const Loop> after, const std::string& name, bool publishIt,
+	int sliceBefore, int sliceAfter) {
 	if (!after) return;
 	if (publishIt) publish(after);
 	if (!before || before == after) return;
@@ -220,6 +254,8 @@ void Spools::commitEdit(std::shared_ptr<const Loop> before, std::shared_ptr<cons
 	h->name = name;
 	h->before = before;
 	h->after = after;
+	h->sliceBefore = sliceBefore;
+	h->sliceAfter = sliceAfter;
 	APP->history->push(h);
 }
 
@@ -451,6 +487,7 @@ json_t* Spools::dataToJson() {
 	json_object_set_new(j, "meterDen", json_integer(l->meterDen));
 	json_object_set_new(j, "regionStart", json_integer(json_int_t(l->regionStart)));
 	json_object_set_new(j, "regionEnd", json_integer(json_int_t(l->regionEnd)));
+	json_object_set_new(j, "sliced", json_integer(int(l->sliced)));
 	json_t* slices = json_array();
 	for (auto& s : l->slices) {
 		json_t* js = sliceParamsToJson(s.p);
@@ -495,6 +532,7 @@ void Spools::dataFromJson(json_t* root) {
 	saved->meterDen = int(integer("meterDen", 4));
 	saved->regionStart = integer("regionStart", 0);
 	saved->regionEnd = integer("regionEnd", 0);
+	if (json_t* x = json_object_get(j, "sliced")) saved->sliced = clamp(int(json_integer_value(x)), 0, int(SliceSource::Whole));
 	json_t* slices = json_object_get(j, "slices");
 	size_t i;
 	json_t* js;

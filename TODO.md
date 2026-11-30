@@ -70,6 +70,6 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
   - [x] 2.12.3 LCD restyle: bezel, ShareTechMono, glow, selector gutter, value row, slice-edit readout
 
 - [ ] **2.13 Loading: auto-slice, sidecars, folder browser** (DESIGN §14.3–14.4)
-  - [ ] 2.13.1 Load order (sidecar, file metadata, SLICE selector, whole loop); re-slice when SLICE is turned
+  - [x] 2.13.1 Load order (sidecar, file metadata, SLICE selector, whole loop); re-slice when SLICE is turned
   - [ ] 2.13.2 Sidecar files: read with staleness check; debounced atomic writes on auto-slice and edits; read-only handling
   - [ ] 2.13.3 Folder browser: ◂ ▸ spin buttons and ▾ dropdown, swap at the next phrase start

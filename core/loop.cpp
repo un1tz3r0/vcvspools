@@ -108,6 +108,7 @@ std::shared_ptr<Loop> loadLoop(const uint8_t* data, size_t size, const std::stri
 		auto loop = makeLoop(rex.audio, {rex.loopStart(), rex.loopEnd()}, rex.nativeBpm, true, starts, Origin::Rex, path);
 		loop->meterNum = rex.meterNum;
 		loop->meterDen = rex.meterDen;
+		loop->sliced = SliceSource::File;
 		return loop;
 	}
 	auto audio = decodeAudio(data, size, fmt, error);
@@ -122,6 +123,7 @@ std::shared_ptr<Loop> loadLoop(const uint8_t* data, size_t size, const std::stri
 	if (bpm <= 0 && meta.hasAcid && meta.beats > 0) bpm = meta.beats * 60.0 / audio->seconds();
 	auto loop = makeLoop(audio, {0, audio->frames}, bpm, bpm > 0, starts, Origin::Acid, path);
 	loop->spls = meta.spls;
+	loop->sliced = SliceSource::File;
 	if (meta.hasAcid) { loop->meterNum = meta.meterNum ? meta.meterNum : 4; loop->meterDen = meta.meterDen ? meta.meterDen : 4; }
 	if (meta.hasLoop && meta.loopEnd > meta.loopStart) {
 		auto first = [&](size_t frame) {  // index of the slice containing `frame`
@@ -145,6 +147,7 @@ std::shared_ptr<Loop> recrop(const Loop& old, Range crop) {
 	std::vector<size_t> starts;
 	for (auto& s : old.slices) starts.push_back(s.start + old.crop.start);
 	auto loop = makeLoop(old.source, crop, old.bpm, old.bpmKnown, starts, old.origin, old.sourcePath);
+	loop->sliced = old.sliced;
 	loop->meterNum = old.meterNum;
 	loop->meterDen = old.meterDen;
 	for (auto& s : loop->slices)
@@ -158,6 +161,7 @@ std::shared_ptr<Loop> sliceEvenly(const Loop& old, size_t count) {
 	std::vector<size_t> starts;
 	for (size_t i = 0; i < count; i++) starts.push_back(old.crop.start + old.audio->frames * i / count);
 	auto loop = makeLoop(old.source, old.crop, old.bpm, old.bpmKnown, starts, old.origin, old.sourcePath);
+	loop->sliced = old.sliced;
 	loop->meterNum = old.meterNum;
 	loop->meterDen = old.meterDen;
 	loop->onsets = old.onsets;  // same crop, same analysis

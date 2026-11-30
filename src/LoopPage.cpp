@@ -382,8 +382,9 @@ struct LoopPage : Page {
 		if (nsel == 1) item(string::f("SLICE %zu", module->selected()[0] + 1), kReadout, kAccent);
 		else if (nsel > 1) item(string::f("%zu SEL", nsel), kReadout, kAccent);
 		else item(string::f("%zu SL", n), kReadout, kDim);
-		if (loop.origin == Origin::Rex) item("REX", kReadout, kDim);
-		else if (loop.origin == Origin::Acid) item("ACID", kReadout, kDim);
+		static const char* badges[] = {"SIDECAR", nullptr, "AUTO", nullptr};
+		const char* badge = loop.sliced == SliceSource::File ? (loop.origin == Origin::Rex ? "REX" : "ACID") : badges[int(loop.sliced)];
+		if (badge) item(badge, kReadout, kDim);
 
 		std::string left = system::getFilename(loop.sourcePath);
 		if (left.empty()) left = "untitled";

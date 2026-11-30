@@ -2,6 +2,12 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.13.1
+
+- Slices come from the file (REX, Acidized WAV), then the SLICE selector, then one slice for the whole loop.
+- Turning SLICE re-slices the loaded loop as a single undo step; undo also turns the selector back. *Off* leaves one slice.
+- The header badge shows where the slices came from: REX, ACID or AUTO.
+
 ## 2.12.3
 
 - The screen is restyled as a hardware LCD: black in a bezel, Rack's ShareTechMono font, and glowing lines. The waveform is drawn as per-slice outlines in cyan, the playing slice in amber, playheads in white.

@@ -74,6 +74,7 @@ TEST_CASE("loadLoop: plain, Acidized and REX files") {
 	auto acid = loadLoop(fixture("acid_loop.wav"), &err);
 	REQUIRE(bool(acid));
 	CHECK(acid->origin == Origin::Acid);
+	CHECK(acid->sliced == SliceSource::File);
 	CHECK(acid->bpm == doctest::Approx(120));
 	REQUIRE(acid->slices.size() == 3);
 	CHECK(acid->slices[1].start == 11025);
@@ -85,6 +86,7 @@ TEST_CASE("loadLoop: plain, Acidized and REX files") {
 	auto rex = loadLoop(fixture("rex/stereo.rx2"), &err);
 	REQUIRE(bool(rex));
 	CHECK(rex->origin == Origin::Rex);
+	CHECK(rex->sliced == SliceSource::File);
 	CHECK(rex->bpm == doctest::Approx(240));
 	REQUIRE(rex->slices.size() == 4);
 	for (int i = 0; i < 4; i++) CHECK(rex->slices[i].beat == doctest::Approx(i));
