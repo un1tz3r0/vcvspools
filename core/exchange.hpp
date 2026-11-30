@@ -39,6 +39,7 @@ class Exchange {
 	std::shared_ptr<const T> newest;
 	std::atomic<const T*> pending{nullptr};
 	const T* current = nullptr;  // audio thread only
+	const T* held = nullptr;     // audio thread only: taken from `pending` but deferred
 	SpscQueue<const T> retired;
 
 	void drop(const T* p) { if (p && p != newest.get()) owned.erase(p); }
@@ -71,14 +72,21 @@ public:
 	std::shared_ptr<const T> latest() { std::lock_guard<std::mutex> lock(mutex); return newest; }
 
 	// Audio thread: lock-free. Returns the object to use for this block, or nullptr.
-	const T* acquire() {
-		const T* p = pending.exchange(nullptr, std::memory_order_acq_rel);
-		if (p && p != current) {
-			if (current) retired.push(current);  // if the queue is full it simply stays owned until destruction
-			current = p;
+	// While `defer(current, next)` is true the newest object waits, and is offered again on the next call.
+	template <typename Defer>
+	const T* acquire(Defer defer) {
+		if (const T* p = pending.exchange(nullptr, std::memory_order_acq_rel)) {
+			if (held && held != p) retired.push(held);  // if the queue is full it simply stays owned until destruction
+			held = p == current ? nullptr : p;
+		}
+		if (held && !defer(current, held)) {
+			if (current) retired.push(current);
+			current = held;
+			held = nullptr;
 		}
 		return current;
 	}
+	const T* acquire() { return acquire([](const T*, const T*) { return false; }); }
 	size_t ownedCount() { std::lock_guard<std::mutex> lock(mutex); return owned.size(); }
 };
 

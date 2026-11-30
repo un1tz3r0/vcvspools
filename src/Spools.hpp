@@ -91,6 +91,7 @@ struct Spools : Module {
 	std::atomic<float> transientPreserve{1}, stretchTail{1};  // Stretch tail, 0..1
 	static constexpr int kNoteMode = 0, kLoopMode = 1;
 	int wasMode = kNoteMode;  // audio thread
+	bool phraseEnded = false;  // audio thread: some voice ended a phrase pass on the last sample
 	spools::LoopSequencer loopSeqs[kMaxVoices];
 	std::atomic<float> barBeats{0};      // 0 = from the loop's meter
 	std::atomic<int> barsPerCycle{0};
@@ -177,4 +178,12 @@ struct Spools : Module {
 	void reslice(int sliceBefore = -1, int sliceAfter = -1);  // re-slices with the SLICE selector; OFF leaves one slice
 	void setCrop(spools::Range crop);  // plain audio is re-sliced, other files keep their slices inside the crop
 	void setLoopBpm(double bpm);
+
+	// Folder browsing (DESIGN §14.3, UI thread): the loops beside the file last asked for.
+	std::string currentPath;
+	std::string folderDir;
+	std::vector<std::string> folderLoops;
+	void refreshFolder(bool force = false);  // lists the folder again if it changed, or always with `force`
+	int folderIndex();                       // of the current file in folderLoops, or -1
+	void browse(int delta);                  // loads the loop `delta` steps away, wrapping
 };

@@ -111,6 +111,7 @@ static std::string compactJson(json_t* j) {
 
 void Spools::load(const std::string& path, std::shared_ptr<SavedLoop> saved) {
 	loading = true;
+	currentPath = path;
 	std::string embedded = saved ? system::join(getPatchStorageDirectory(), "loop.wav") : "";
 	bool autoSlicing;
 	SliceSettings slicing = slicingNow(&autoSlicing);
@@ -150,6 +151,32 @@ void Spools::load(const std::string& path, std::shared_ptr<SavedLoop> saved) {
 		else setStatus(err);
 		loading = false;
 	});
+}
+
+void Spools::refreshFolder(bool force) {
+	const std::string dir = currentPath.empty() ? "" : system::getDirectory(currentPath);
+	if (!force && dir == folderDir) return;
+	folderDir = dir;
+	std::vector<std::string> names;
+	try {
+		if (!dir.empty())
+			for (auto& e : system::getEntries(dir))
+				if (system::isFile(e)) names.push_back(system::getFilename(e));
+	}
+	catch (...) {}
+	folderLoops = loopsIn(std::move(names));
+}
+
+int Spools::folderIndex() {
+	refreshFolder();
+	auto it = std::find(folderLoops.begin(), folderLoops.end(), system::getFilename(currentPath));
+	return it == folderLoops.end() ? -1 : int(it - folderLoops.begin());
+}
+
+void Spools::browse(int delta) {
+	refreshFolder(true);
+	const int i = stepIndex(folderIndex(), int(folderLoops.size()), delta);
+	if (i >= 0) load(system::join(folderDir, folderLoops[i]));
 }
 
 void Spools::writeSidecar(const std::string& audioPath, std::string text) {
@@ -353,7 +380,17 @@ void Spools::onReset(const ResetEvent& e) {
 }
 
 void Spools::process(const ProcessArgs& args) {
-	const Loop* l = exchange.acquire();
+	// A different file waits for the next phrase start while anything plays (DESIGN §14.3); edits apply at once.
+	const Loop* l = exchange.acquire([&](const Loop* cur, const Loop* next) {
+		if (!cur || next->source == cur->source || phraseEnded) return false;
+		bool busy = false;
+		for (int c = 0; c < kMaxVoices; c++) {
+			busy |= playheads[c] >= 0.f;
+			if (int(params[MODE_PARAM].getValue()) == kNoteMode && !gateTriggers[c].isHigh() && inputs[GATE_INPUT].getVoltage(c) >= 1.f) return false;
+		}
+		return busy;
+	});
+	phraseEnded = false;
 	const bool clockConnected = inputs[CLOCK_INPUT].isConnected();
 	const bool edge = clockTrigger.process(inputs[CLOCK_INPUT].getVoltage(), 0.1f, 1.f);
 	timebase.setPpqn(ppqn);
@@ -432,7 +469,7 @@ void Spools::process(const ProcessArgs& args) {
 		VoiceOut o = transported ? voices[c].play(loopSeqs[c].process(ts.loopBeat, ts.running, ts.reset, semis, *l, phrase), period, *l, vp, args.sampleRate)
 			: voices[c].process(beat, period, gate, rising, semis, *l, phrase, vp, args.sampleRate);
 		if (o.trig) trigPulses[c].trigger(1e-3f);
-		if (o.eoc) eocPulses[c].trigger(1e-3f);
+		if (o.eoc) { eocPulses[c].trigger(1e-3f); phraseEnded = true; }
 		outputs[LEFT_OUTPUT].setVoltage(5.f * o.left, c);
 		outputs[RIGHT_OUTPUT].setVoltage(5.f * o.right, c);
 		outputs[SLICE_OUTPUT].setVoltage(o.slice >= 0 ? semitonesToVolts(o.slice) : 0.f, c);

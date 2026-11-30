@@ -2,6 +2,11 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.13.3
+
+- Folder browser in the screen's header: ◂ ▸ load the previous or next loop in the folder, and the file name opens a list of the folder's loops (natural order, split into submenus when long). The header shows the file's place in the folder.
+- While anything plays, a newly loaded file waits for the next phrase start (a gate in Note mode, the end of a pass in Loop mode). Slice edits still apply at once.
+
 ## 2.13.2
 
 - Sidecar files: a loop's slices, per-slice settings, tempo, crop and region are written to `<file>.spools.json` a second after auto-slicing or any slice edit. Writes are atomic and skipped when nothing changed.

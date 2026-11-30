@@ -9,6 +9,12 @@ Spools is a loop player and slicer for VCV Rack 2, in the spirit of Reason's Dr.
 3. Patch a gate or trigger into **GATE**. C4 (0 V) on **V/OCT** plays the start slice, and each semitone up or down plays the next or previous slice.
 4. Patch a clock into **CLOCK** and set its resolution in the menu (**Transport → Clock**). Without one, Spools plays at the loop's own tempo.
 
+## Browsing a folder
+
+Once a loop is loaded, ◂ and ▸ in the screen's header load the previous or next loop in the same folder, wrapping at the ends. Click the file name (or its ▾) for a list of the folder's loops, with the current one ticked; long folders are split into submenus. Every supported format is listed, in natural order (`amen 9` before `amen 10`).
+
+While anything is playing, a newly loaded loop waits for the next phrase: the next gate in Note mode, or the end of the pass in Loop mode. The screen shows the new loop straight away.
+
 ## Panel
 
 ![Panel](images/v3-dark.png)
@@ -16,7 +22,7 @@ Spools is a loop player and slicer for VCV Rack 2, in the spirit of Reason's Dr.
 The panel is 32 HP and follows Rack's light or dark panel setting.
 
 - **Screen**: a black LCD in a bezel.
-  - The header shows the file name, the source (REX or ACID), the slice count (or the selected slice), the current BPM in amber (a `?` means it was guessed) and the **CROP** button.
+  - The header shows the ◂ ▸ folder buttons, the file name with its ▾ folder list, the file's place in its folder (3/42), where the slices came from (SIDECAR, REX, ACID or AUTO), the slice count (or the selected slice), the current BPM in amber (a `?` means it was guessed) and the **CROP** button.
   - The left gutter shows each selector's setting at the end of its line.
   - The middle shows the loop with beat and bar lines. Each slice's waveform is outlined in cyan; the slice now playing turns amber, slices outside the region are dimmed, and playheads are white. Slice numbers run underneath.
   - The bottom row shows each knob's value above it, in the knob's colour. With slices selected, it shows the selection's values.
