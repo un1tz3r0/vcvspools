@@ -241,3 +241,66 @@ By default the cropped audio is also written to the module's patch storage direc
 - **CPU**: 16 voices × 2 players × sinc16 + stretch. Mitigation: an eco interpolation option, voices that skip silence, and benchmarks per milestone.
 - **Knob retargeting** fights Rack's param model (the knob shows the selection value while CV modulates the global value). Mitigation: global values live in module state, and the knobs hold only the "current target" value.
 - **Panel space** at 36 HP (§7).
+
+## 14. Redesign (2.12 onward)
+
+Status: draft for sign-off. Where this section and §1–§11 disagree, this section wins.
+
+Spools has grown more knobs and pages than anyone uses. The redesign brings it back toward Reason's Dr. Octo Rex: load a loop, it is sliced, it plays, and the few things you change while playing are on the panel. Rarely used settings stay in the right-click menu, and some features go entirely.
+
+![Panel mock, dark](docs/images/v3-dark.png)
+![Panel mock, light](docs/images/v3-light.png)
+
+### 14.1 Panel (32 HP, fixed width)
+
+The panel is drawn in NanoVG in the style of the author's other modules (orbit, marionette): a title at the top and a maker line at the bottom, screws, pastel knobs with dark rims, and leader lines from the LCD to the controls. Light and dark follow Rack's panel theme. Resizing is removed.
+
+- **Selectors** (left column): stepped knobs whose value is shown in the LCD's left gutter at the end of each knob's leader line.
+  - MODE: NOTE, LOOP
+  - TAIL: RING, CUT, LOOP, STRETCH. LOOP uses manual loop points when a slice has them and searches for points otherwise (the old Auto-loop).
+  - DIR: FWD, REV, PING, RAND
+  - SLICE: OFF, AUTO (onsets), 1/4, 1/8, 1/16, 1/32. This is how a loop without slice data is cut on load. Turning it re-slices the current loop as one undo step.
+  - FILTER: OFF, LP, BP, HP
+- **Knobs**, each with an attenuverter and a CV jack: START, LENGTH, PITCH, DECAY, CUTOFF, RES, LEVEL. Their values sit in the LCD's bottom row, colour-matched, with a leader line to each knob. DECAY replaces both ADSRs: it is the amp decay of each slice (FULL at the top lets the slice play out). The amp attack is a fixed 1 ms declick.
+- **Slice edit**: with slices selected on the LCD, PITCH, DECAY, CUTOFF, RES and LEVEL edit the selected slices, as Dr. Octo Rex's slice edit does. The value row then shows the selection's values with a `SLICE n` tag. CV still offsets the global values.
+- **Inputs**: V/OCT, GATE, CLOCK, RESET, RUN.
+- **Outputs** (in a dark box): L, R, TRIG, SLICE, EOC.
+
+### 14.2 LCD
+
+A black screen in a dark bezel, with Rack's ShareTechMono (the Fundamental LCD font) at 13 px and above. Lines and the playhead have a soft glow.
+
+- **Header**: ◂ ▸ spin buttons, then the file name with a ▾ dropdown, a source badge (REX, ACID, SIDECAR, AUTO), the BPM in amber, and the file's position in its folder (3/42).
+- **Waveform**: one slice per column band, outlined and lightly filled. The playing slice is amber, slices outside START/LENGTH are dimmed, and playheads are white. Slice numbers run along the bottom.
+- **Mouse**: as before. Click to select, Shift/Ctrl-click to extend, drag a boundary to move it, double-click to add a slice, Ctrl-double-click to delete one, and scroll to zoom.
+
+### 14.3 Loading and browsing
+
+- **Browse the folder**: ◂ and ▸ load the previous or next loop in the current file's folder, wrapping at the ends. The ▾ dropdown lists the folder's loops (all supported extensions, natural sort) with the current one marked. The folder is listed when a file loads and again when the dropdown opens. While the transport runs, a new loop swaps in at the next phrase start.
+- **Where slices come from**, in order:
+  1. a sidecar file next to the audio (§14.4);
+  2. slices in the file itself (REX, Acidized WAV markers);
+  3. auto-slicing with the SLICE selector, unless it is OFF;
+  4. otherwise, one slice for the whole loop.
+
+### 14.4 Sidecar files
+
+`<file name>.spools.json` sits next to the audio file, for example `amen.wav.spools.json`. It holds:
+- a format version;
+- the source file's size and modification time, so a stale sidecar is ignored;
+- BPM and crop;
+- the slices, with their per-slice settings.
+
+It is written after auto-slicing and after every slice edit. Writes are debounced by 1 s and happen on the worker thread, by writing a temporary file and renaming it. If the folder is read-only, the write is skipped and the header shows a small `RO` mark. A menu item, *Write sidecar files*, turns this off; it is on by default.
+
+### 14.5 Removed
+
+- Panel: IN/OUT trims, XFADE, DUR, QUANT, BPM knob, FROM/TO, the filter envelope and both ADSRs, F.ENV, the CONT and BAR inputs, and the AENV, FENV, SEND A/B and CV A/B outputs.
+- Display: the SLICE, PATTERN and SETTINGS pages.
+- Features: Pattern mode, per-slice sends and CV, the resizable panel.
+
+### 14.6 Kept, in the right-click menu
+
+Clock PPQN, quality, embed audio, onset sensitivity, crop, loop tempo tools, slice evenly, export, retrigger, and *Write sidecar files*.
+
+Patches from 2.11 and earlier load with their slices and per-slice settings. Settings for removed controls are dropped.

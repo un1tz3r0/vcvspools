@@ -143,51 +143,40 @@ TEST_CASE("the voice filter follows global and per-slice cutoff") {
 	CHECK(w1 / d1 < w0 / d0 * 0.2);
 }
 
-TEST_CASE("amp envelope shapes each slice, or the whole note when retriggering per note") {
+TEST_CASE("DECAY fades each slice, or the whole note when retriggering per note") {
 	auto loop = steps();
 	PhraseParams p;
 	p.length = 2;
 	VoiceParams vp;
-	vp.ampEnv = {0.05f, 0.5f, 1.f, 0.f};
+	Voice full;
+	auto r = render(full, *loop, p, vp, 0.25, 24000);
+	CHECK(r.l[11000] == doctest::Approx(0.1f).epsilon(0.01));  // 1 = plays out at full level
+	vp.decay = 0.5f;  // 0.02 * sqrt(250) = 316 ms to -60 dB
 	Voice v;
 	auto perSlice = render(v, *loop, p, vp, 0.25, 24000);
-	CHECK(perSlice.l[600] < 0.5f * 0.1f);                                 // early in the first attack
-	CHECK(perSlice.l[12600] < 0.5f * 0.2f);                               // second slice attacks again
-	CHECK(perSlice.l[11000] == doctest::Approx(0.1f).epsilon(0.01));
+	CHECK(perSlice.l[7600] < 0.1f * 0.15f);                         // ~150 ms in: well down
+	CHECK(perSlice.l[7600] > 0.1f * 0.02f);
+	CHECK(perSlice.l[12600] == doctest::Approx(0.2f).epsilon(0.05)); // second slice starts at full level again
 	vp.retriggerPerNote = true;
 	Voice w;
 	auto perNote = render(w, *loop, p, vp, 0.25, 24000);
-	CHECK(perNote.l[600] == doctest::Approx(perSlice.l[600]));
-	CHECK(perNote.l[12600] == doctest::Approx(0.2f).epsilon(0.01));      // no new attack
+	CHECK(perNote.l[12600] < 0.2f * 0.01f);                         // the note's envelope carries on
+	vp.retriggerPerNote = false;
+	vp.decay = 0;  // 20 ms
+	Voice z;
+	auto shortest = render(z, *loop, p, vp, 0.25, 24000);
+	CHECK(shortest.l[3000] == 0.f);  // decayed to silence and the player is gone
 }
 
-TEST_CASE("a long amp release lets the slice ring past the note's end; the filter envelope moves the cutoff") {
+TEST_CASE("a slice's own decay adds to the global one") {
 	auto loop = steps();
+	loop->slices[0].p.decay = -0.5f;
 	PhraseParams p;
 	p.length = 1;
 	VoiceParams vp;
-	vp.tail = TailMode::Cut;
-	vp.duration = 0.5f;          // gated off at 6000 samples
-	vp.ampEnv.r = 0.05f;
 	Voice v;
 	auto r = render(v, *loop, p, vp, 0.25, 12000);
-	CHECK(r.l[5990] == doctest::Approx(0.1f).epsilon(0.01));
-	CHECK(r.l[6000 + 1200] > 0.002f);  // still releasing 25 ms later (-30 dB)
-	CHECK(r.l[6000 + 1200] < 0.005f);
-	CHECK(r.l[6000 + 2500] == 0.f);    // -60 dB reached, player gone
-
-	Voice f;
-	VoiceParams fp;
-	fp.filterEnvAmount = 5;
-	fp.filterEnv = {0.f, 0.1f, 0.f, 0.1f};
-	float e0 = 0, e1 = 0;
-	for (int i = 0; i < 9600; i++) {
-		VoiceOut o = f.process(i / 48000.0 / 0.25, 0.25, i < 10, i == 0, 0, *loop, p, fp, 48000);
-		if (i == 1) e0 = o.filterEnv;
-		if (i == 9599) e1 = o.filterEnv;
-	}
-	CHECK(e0 == doctest::Approx(1).epsilon(0.01));
-	CHECK(e1 < 0.01f);
+	CHECK(r.l[7600] < 0.1f * 0.15f);
 }
 
 TEST_CASE("volume and pitch changes during a slice glide instead of stepping") {
@@ -290,13 +279,16 @@ static std::shared_ptr<Loop> pluck() {
 	return l;
 }
 
-TEST_CASE("Auto-loop tail sustains a pitched slice seamlessly on its searched loop") {
+TEST_CASE("Loop tail without manual points sustains a pitched slice seamlessly on its searched loop") {
 	auto l = pluck();
 	REQUIRE((*l->features)[0].loop.score > 0.9f);
+	auto lp = loopPoints(*l, 0, SlicePlayer::span(*l->audio, 0, 12000, 0, 0, false), {});
+	CHECK(lp.start == doctest::Approx(double((*l->features)[0].loop.start)));
+	CHECK(lp.end == doctest::Approx(double((*l->features)[0].loop.end)));
 	PhraseParams p;
 	p.length = 1;
 	VoiceParams vp;
-	vp.tail = TailMode::AutoLoop;
+	vp.tail = TailMode::Loop;
 	Voice v;
 	auto r = render(v, *l, p, vp, 0.5, 30000);  // slot 24000, audio 12000
 	float maxStep = 0, peak = 0;
@@ -335,37 +327,4 @@ TEST_CASE("Stretch tail fills the slot, keeping the attack's timing and the pitc
 	auto half = stretchPlan(*l, 0, SlicePlayer::span(*l->audio, 0, 12000, 0, 0, false), vp, 24000, 1);
 	CHECK(half.from == doctest::Approx(6000));  // only the second half of the slice is stretched
 	CHECK(half.outSamples == doctest::Approx(18000));
-}
-
-TEST_CASE("CV outputs step to each slice's own voltage and hold after it ends") {
-	auto l = std::make_shared<Loop>(*steps(2));
-	l->slices[0].p.cvA = 2;
-	l->slices[1].p.cvA = -3;
-	l->slices[1].p.cvB = 7.5f;
-	PhraseParams p;
-	p.length = 2;
-	p.loopCount = 1;
-	Voice v;
-	std::vector<VoiceOut> o;
-	for (size_t i = 0; i < 36000; i++) o.push_back(v.process(i / 48000.0 / 0.25, 0.25, i < 10, i == 0, 0, *l, p, {}, 48000));
-	CHECK(o[100].cvA == 2.f);
-	CHECK(o[11999].cvA == 2.f);
-	CHECK(o[12100].cvA == -3.f);
-	CHECK(o[12100].cvB == 7.5f);
-	CHECK(o[35999].cvA == -3.f);
-}
-
-TEST_CASE("sends carry the voice's mono mix at each slice's own level") {
-	auto l = std::make_shared<Loop>(*steps(2));
-	l->slices[0].p.sendA = 0.5f;
-	l->slices[1].p.sendB = 1;
-	PhraseParams p;
-	p.length = 2;
-	Voice v;
-	std::vector<VoiceOut> o;
-	for (size_t i = 0; i < 24000; i++) o.push_back(v.process(i / 48000.0 / 0.25, 0.25, i < 10, i == 0, 0, *l, p, {}, 48000));
-	CHECK(o[6000].sendA == doctest::Approx(0.05f).epsilon(0.02));
-	CHECK(o[6000].sendB == 0.f);
-	CHECK(o[18000].sendA == doctest::Approx(0.f).epsilon(0.001));
-	CHECK(o[18000].sendB == doctest::Approx(0.2f).epsilon(0.02));
 }

@@ -1,4 +1,6 @@
 #pragma once
+#include <algorithm>
+#include <cmath>
 #include "envelope.hpp"
 #include "filter.hpp"
 #include "loop.hpp"
@@ -21,26 +23,29 @@ struct VoiceParams {
 	FilterType filter = FilterType::Off;
 	float cutoff = 6;                  // V/oct around C4
 	float res = 0;                     // 0..1
-	AdsrTimes ampEnv, filterEnv{0, 0.3f, 0, 0.1f};
-	float filterEnvAmount = 0;         // octaves at full envelope, -5..5
+	float decay = 1;                   // 0..1: each slice's amp decay, 1 = plays out (see decayEnvelope)
 	float loopXfade = 0.01f;           // seconds, Loop tail crossfade
 	float transientPreserve = 1;       // Stretch: fraction of the attack kept at native timing
 	float stretchTail = 1;             // Stretch: fraction of the post-attack audio that may be stretched
-	bool retriggerPerNote = false;     // envelopes restart on each slice unless set
+	bool retriggerPerNote = false;     // the envelope restarts on each slice unless set
 	const SincTable* quality = &SincTable::hq();
 };
 
 struct VoiceOut {
 	float left = 0, right = 0;
-	float sendA = 0, sendB = 0;  // the voice's mono mix (after the filter) at the playing slice's send levels
-	float cvA = 0, cvB = 0;      // the newest slice's CV, held after it ends
 	int slice = -1;   // slice now playing (or last played)
 	bool trig = false, eoc = false, playing = false;
-	float ampEnv = 0, filterEnv = 0;
 };
 
-// Loop points for slice i. Loop: its manual points, else from the transient end (a quarter in when features
-// are not ready) to the end of the span. AutoLoop: the searched loop, else as Loop without manual points.
+// DECAY 0..1 as an amp envelope: a 1 ms declick attack, then a fall to silence over 20 ms .. 5 s.
+// At 1 the slice holds full level and plays out.
+inline AdsrTimes decayEnvelope(float d) {
+	if (d >= 1) return {0.001f, 0.5f, 1, 0};
+	return {0.001f, 0.02f * std::pow(250.f, std::max(d, 0.f)), 0, 0};
+}
+
+// Loop points for slice i: its manual points (ignored by AutoLoop, kept for old patches), else the searched loop,
+// else from the transient end (a quarter in when features are not ready) to the end of the span.
 SlicePlayer::LoopPoints loopPoints(const Loop& l, size_t i, const SlicePlayer::Span& span, const VoiceParams& vp,
 	TailMode tail = TailMode::Loop);
 
@@ -68,20 +73,19 @@ private:
 	float panL[2] = {1, 1}, panR[2] = {1, 1}, rateBase = 0;
 	int sliceOf[2] = {-1, -1};               // slice each player is sounding
 	Smoother gain[2], pitch, cutoff, res;    // gain is linear
-	Smoother send[2];                        // A and B, of the newest slice
-	float cv[2] = {0, 0};                    // A and B, of the newest slice; steps, never glides
 	int controlCountdown = 0, targetCountdown = 0;
 	bool released = false;
 	// Cached control-rate work: the glide coefficient, the last pitch sent and the last filter setting.
 	float glideRate = 0, glideCoef = 0, lastPitch = 0;
 	struct { FilterType type = FilterType::Off; float cutoff = -99, res = -1, rate = 0; } filterSet;
-	float eventPitch = 0;  // the playing pattern step's pitch offset
+	float eventPitch = 0;  // the playing event's pitch offset
 	float velocity[2] = {1, 1};  // each player's step velocity
 	int quiet = 0;  // samples of silence with no player active
 	static constexpr int kQuietAfter = 4800;  // the filter's tail at the highest resonance is shorter
 	const Loop* loop = nullptr;
 	VoiceFilter filter;
-	Adsr amp[2], fenv;  // one amp envelope per player, so an outgoing slice keeps its own
+	Adsr amp[2];        // one amp envelope per player, so an outgoing slice keeps its own
+	AdsrTimes env[2];   // and its own decay
 	// Continuous parameters glide (5 ms) on a 4-sample control tick; their targets are re-resolved every 32.
 	static constexpr int kControlEvery = 4, kTargetEvery = 32;
 	static constexpr float kGlide = 0.005f;

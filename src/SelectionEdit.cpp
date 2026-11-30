@@ -19,11 +19,9 @@ float volumeDb(float v) { return 20.f * std::log10(std::max(v, 1e-5f)); }
 float dbVolume(float db) { return std::pow(10.f, db / 20.f); }
 
 const Mapping kMappings[] = {
-	{Spools::START_TRIM_PARAM, &SliceParams::startTrim, same, same},
-	{Spools::END_TRIM_PARAM, &SliceParams::endTrim, same, same},
 	{Spools::PITCH_PARAM, &SliceParams::pitch, same, same},
+	{Spools::DECAY_PARAM, &SliceParams::decay, same, same},
 	{Spools::VOLUME_PARAM, &SliceParams::gain, volumeDb, dbVolume},
-	{Spools::OVERLAP_PARAM, &SliceParams::xfade, same, same},
 	{Spools::CUTOFF_PARAM, &SliceParams::cutoff, same, same},
 	{Spools::RES_PARAM, &SliceParams::res, same, same},
 };

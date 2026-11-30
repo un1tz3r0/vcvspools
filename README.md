@@ -4,36 +4,24 @@ Spools is a VCV Rack 2 loop player and slicer for big drum-loop collections.
 It is in development; [CHANGELOG.md](CHANGELOG.md) lists what each release
 adds. Licensed GPL-3.0-or-later.
 
-![Spools panel, dark theme](docs/images/panel-dark.png)
+![Spools panel, dark theme](docs/images/v3-dark.png)
+
+A loop player in the spirit of Reason's Dr. Octo Rex: load a loop, it is
+sliced, and it plays in time with your clock.
 
 - Loads REX2 (unofficial decoder), Acidized WAV, AIFF, FLAC, MP3 and Ogg, and
-  slices plain audio by onsets, grid or both, with tempo estimation.
+  slices plain audio on its hits or a beat grid, with tempo estimation.
 - Plays slices on your clock: gates and V/OCT pick phrases in note mode, or the
-  loop runs continuously in loop mode with RUN/CONT/BAR transport.
-- Polyphonic, up to 16 voices, each with a multimode filter, filter and amp
-  envelopes, and per-slice pitch, level, pan, trims, cutoff and resonance.
-- Tail modes fit each slice to its time: Ring, Cut, Loop (manual points,
-  crossfade or ping-pong), Auto-loop (searched, pitch-period loops) and
-  granular Stretch at the original pitch.
-- Pattern mode re-chops the loop: up to 64 steps of any slice or rest, with
-  lengths, nudge, ratchet rolls, velocity ramps, reverse and pitch.
-- A display with LOOP (slice editing, crop), SLICE (one slice up close, loop
-  points, per-slice fields), PATTERN and SETTINGS pages; every edit can be
-  undone.
+  loop runs continuously in loop mode with RUN/RESET.
+- Polyphonic, up to 16 voices, each with a filter and a decay, and per-slice
+  pitch, decay, level, cutoff and resonance edited by selecting slices.
+- Tail modes fit each slice to its time: Ring, Cut, Loop (searched,
+  pitch-period loops) and granular Stretch at the original pitch.
 
 The [manual](docs/manual.md) covers all of it.
 [DESIGN.md](DESIGN.md) is the plan, [TODO.md](TODO.md) tracks progress, and
 [docs/development.md](docs/development.md) has the code layout, tests and
-benchmarks.
-
-| LOOP | SLICE |
-|---|---|
-| ![LOOP page](docs/images/page-loop.png) | ![SLICE page](docs/images/page-slice.png) |
-| **PATTERN** | **SETTINGS** |
-| ![PATTERN page](docs/images/page-pattern.png) | ![SETTINGS page](docs/images/page-settings.png) |
-
-The images are 100%-scale previews rendered from the layout code, not Rack
-screenshots yet.
+benchmarks. The panel image is a 100%-scale preview, not a Rack screenshot.
 
 ## Building
 

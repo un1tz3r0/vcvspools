@@ -6,8 +6,6 @@
 #include <string>
 #include "plugin.hpp"
 #include "core/exchange.hpp"
-#include "core/panel.hpp"
-#include "core/pattern.hpp"
 #include "core/length.hpp"
 #include "core/loop.hpp"
 #include "core/slicing.hpp"
@@ -24,40 +22,42 @@ struct SavedLoop {
 	int meterNum = 4, meterDen = 4;
 	std::vector<spools::Slice> slices;
 	size_t regionStart = 0, regionEnd = 0;
-	std::shared_ptr<const spools::Pattern> pattern;
 };
 
 json_t* sliceParamsToJson(const spools::SliceParams& p);
 void sliceParamsFromJson(json_t* j, spools::SliceParams& p);
-json_t* patternToJson(const spools::Pattern& p);
-spools::Pattern patternFromJson(json_t* j);
-// The `spls` WAV chunk: per-slice settings and the pattern, as JSON.
+// The `spls` WAV chunk: per-slice settings, as JSON.
 std::string splsChunk(const spools::Loop& l);
 void applySpls(spools::Loop& l);
 
-// Tail modes offered for the TAIL setting, in menu order (DESIGN §6.5).
+// Tail modes offered by the TAIL selector, in order (DESIGN §14.1).
 struct TailChoice { spools::TailMode mode; const char* name; };
 const std::vector<TailChoice>& tailChoices();
 
 struct Spools : Module {
+	// Ids are saved in patches (param values, cables), so removed controls keep their slots as UNUSED_*
+	// and new ones are appended.
 	enum ParamId {
-		START_PARAM, LENGTH_PARAM, START_TRIM_PARAM, END_TRIM_PARAM, PITCH_PARAM, VOLUME_PARAM,
-		OVERLAP_PARAM, DURATION_PARAM, QUANTIZE_PARAM, BPM_PARAM, REGION_START_PARAM, REGION_END_PARAM,
+		START_PARAM, LENGTH_PARAM, UNUSED_START_TRIM_PARAM, UNUSED_END_TRIM_PARAM, PITCH_PARAM, VOLUME_PARAM,
+		UNUSED_OVERLAP_PARAM, UNUSED_DURATION_PARAM, UNUSED_QUANTIZE_PARAM, UNUSED_BPM_PARAM,
+		UNUSED_REGION_START_PARAM, UNUSED_REGION_END_PARAM,
 		LOOP_COUNT_PARAM, DIRECTION_PARAM, TAIL_PARAM,
-		START_ATT_PARAM, LENGTH_ATT_PARAM, START_TRIM_ATT_PARAM, END_TRIM_ATT_PARAM, PITCH_ATT_PARAM,
-		VOLUME_ATT_PARAM, OVERLAP_ATT_PARAM, QUANTIZE_ATT_PARAM,
+		START_ATT_PARAM, LENGTH_ATT_PARAM, UNUSED_START_TRIM_ATT_PARAM, UNUSED_END_TRIM_ATT_PARAM, PITCH_ATT_PARAM,
+		VOLUME_ATT_PARAM, UNUSED_OVERLAP_ATT_PARAM, UNUSED_QUANTIZE_ATT_PARAM,
 		FILTER_TYPE_PARAM, CUTOFF_PARAM, RES_PARAM, CUTOFF_ATT_PARAM, RES_ATT_PARAM,
-		FILTER_ENV_AMOUNT_PARAM, FILTER_A_PARAM, FILTER_D_PARAM, FILTER_S_PARAM, FILTER_R_PARAM,
-		AMP_A_PARAM, AMP_D_PARAM, AMP_S_PARAM, AMP_R_PARAM,
+		UNUSED_FILTER_ENV_AMOUNT_PARAM, UNUSED_FILTER_A_PARAM, UNUSED_FILTER_D_PARAM, UNUSED_FILTER_S_PARAM, UNUSED_FILTER_R_PARAM,
+		UNUSED_AMP_A_PARAM, UNUSED_AMP_D_PARAM, UNUSED_AMP_S_PARAM, UNUSED_AMP_R_PARAM,
+		DECAY_PARAM, DECAY_ATT_PARAM, MODE_PARAM, SLICE_PARAM,
 		PARAMS_LEN
 	};
 	enum InputId {
 		VOCT_INPUT, GATE_INPUT, CLOCK_INPUT,
-		START_INPUT, LENGTH_INPUT, START_TRIM_INPUT, END_TRIM_INPUT, PITCH_INPUT, VOLUME_INPUT,
-		OVERLAP_INPUT, QUANTIZE_INPUT, CUTOFF_INPUT, RES_INPUT, RUN_INPUT, CONT_INPUT, BAR_INPUT,
+		START_INPUT, LENGTH_INPUT, UNUSED_START_TRIM_INPUT, UNUSED_END_TRIM_INPUT, PITCH_INPUT, VOLUME_INPUT,
+		UNUSED_OVERLAP_INPUT, UNUSED_QUANTIZE_INPUT, CUTOFF_INPUT, RES_INPUT, RUN_INPUT, UNUSED_CONT_INPUT, UNUSED_BAR_INPUT,
+		DECAY_INPUT, RESET_INPUT,
 		INPUTS_LEN
 	};
-	enum OutputId { LEFT_OUTPUT, RIGHT_OUTPUT, SLICE_OUTPUT, TRIG_OUTPUT, EOC_OUTPUT, AMP_ENV_OUTPUT, FILTER_ENV_OUTPUT, SEND_A_OUTPUT, SEND_B_OUTPUT, CV_A_OUTPUT, CV_B_OUTPUT, OUTPUTS_LEN };
+	enum OutputId { LEFT_OUTPUT, RIGHT_OUTPUT, SLICE_OUTPUT, TRIG_OUTPUT, EOC_OUTPUT, OUTPUTS_LEN };
 	enum LightId { LIGHTS_LEN };
 
 	static constexpr int kMaxVoices = 16;
@@ -68,7 +68,7 @@ struct Spools : Module {
 	spools::Voice voices[kMaxVoices];
 	spools::Transport transport;
 	spools::Transport::Out transportState;
-	dsp::SchmittTrigger runTrigger, contTrigger, barTrigger;
+	dsp::SchmittTrigger runTrigger, resetTrigger;
 	dsp::SchmittTrigger clockTrigger, gateTriggers[kMaxVoices];
 	dsp::PulseGenerator trigPulses[kMaxVoices], eocPulses[kMaxVoices];
 	dsp::ClockDivider paramDivider;
@@ -81,21 +81,13 @@ struct Spools : Module {
 	std::atomic<bool> retriggerPerNote{false};
 	std::atomic<float> loopXfade{0.01f};  // seconds
 	std::atomic<float> transientPreserve{1}, stretchTail{1};  // Stretch tail, 0..1
-	static constexpr int kNoteMode = 0, kLoopMode = 1, kPatternMode = 2;
-	std::atomic<int> playMode{kNoteMode};
+	static constexpr int kNoteMode = 0, kLoopMode = 1;
 	int wasMode = kNoteMode;  // audio thread
 	spools::LoopSequencer loopSeqs[kMaxVoices];
-	spools::PatternSequencer patternSeqs[kMaxVoices];
-	void ensurePattern();  // UI thread: gives the loop a pattern made from its slices when it has none
-	// The current loop with `p` as its pattern; publishes it and records an undo step unless `publishOnly`.
-	std::shared_ptr<const spools::Loop> setPattern(std::shared_ptr<const spools::Loop> base, spools::Pattern p,
-		const std::string& name, bool publishOnly = false);
 	std::atomic<float> barBeats{0};      // 0 = from the loop's meter
 	std::atomic<int> barsPerCycle{0};
 	// Display state (UI thread).
 	int displayPage = 0;
-	int panelHp = spools::kPanelMinHp;  // dragged with the resize handle
-	int patternStep = 0;  // step being edited on the PATTERN page
 	float viewStart = 0, viewSpan = 1;  // visible part of the loop, as fractions of its length
 	bool cropView = false;              // LOOP page shows the whole source file with crop handles
 	std::vector<size_t> selection;      // sorted slice indices
@@ -126,13 +118,14 @@ struct Spools : Module {
 	struct FinishedEdit { const char* name; std::shared_ptr<const spools::Loop> before, after; };
 	std::mutex editsMutex;
 	std::vector<FinishedEdit> finishedEdits;    // automatic CONT every N bars; 0 = never
-	spools::SliceSettings slicing;  // UI thread only; workers get a copy
+	spools::SliceSettings slicing;  // UI thread only; workers get a copy. Mode and grid follow the SLICE selector.
+	// The slicing settings with the SLICE selector applied; `enabled` is false when it is OFF.
+	spools::SliceSettings slicingNow(bool* enabled = nullptr);
 	spools::CropSpec::Unit cropUnit = spools::CropSpec::Seconds;  // unit shown in the crop fields
 	spools::TapTempo tapTempo;
 
 	// Display feedback from the audio thread.
 	std::atomic<int> playingSlice[kMaxVoices];
-	std::atomic<int> playingStep[kMaxVoices];  // pattern step sounding, or -1
 	std::atomic<float> playheads[kMaxVoices];  // source frame, < 0 when idle
 	std::atomic<int> activeChannels{0};
 	std::atomic<float> currentBpm{120};
@@ -165,6 +158,4 @@ struct Spools : Module {
 	void reslice();  // re-runs auto-slicing with the current settings
 	void setCrop(spools::Range crop);  // plain audio is re-sliced, other files keep their slices inside the crop
 	void setLoopBpm(double bpm);
-
-	int regionIndex(float frac, size_t slices) const;
 };

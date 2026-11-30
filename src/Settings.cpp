@@ -26,11 +26,6 @@ Setting paramChoice(const char* group, std::string name, Spools* m, int id, std:
 
 std::vector<Setting> moduleSettings(Spools* m) {
 	std::vector<Setting> s;
-	s.push_back({"Playback", "Mode", {"Note", "Loop", "Pattern"}, [=] { return size_t(m->playMode.load()); }, [=](size_t i) { m->playMode = int(i); }});
-	s.push_back(paramChoice("Playback", "Direction", m, Spools::DIRECTION_PARAM, {"Forward", "Reverse", "Ping-pong", "Random"}));
-	std::vector<std::string> tails;
-	for (auto& t : tailChoices()) tails.push_back(t.name);
-	s.push_back(paramChoice("Playback", "Tail", m, Spools::TAIL_PARAM, tails));
 	std::vector<std::string> loops = {"∞"};
 	for (int i = 1; i <= 16; i++) loops.push_back(std::to_string(i));
 	s.push_back(paramChoice("Playback", "Loop count", m, Spools::LOOP_COUNT_PARAM, loops));
@@ -45,10 +40,6 @@ std::vector<Setting> moduleSettings(Spools* m) {
 		{0, 0.002f, 0.005f, 0.01f, 0.02f, 0.05f, 0.1f}, [=] { return m->loopXfade.load(); }, [=](float v) { m->loopXfade = v; }));
 
 	auto reslice = [=] { m->reslice(); };
-	s.push_back(choice<int>("Slicing", "Slice by", {"Onsets", "Grid", "Hybrid"}, {0, 1, 2},
-		[=] { return int(m->slicing.mode); }, [=](int v) { m->slicing.mode = spools::SliceMode(v); reslice(); }));
-	s.push_back(choice<double>("Slicing", "Grid", {"1/4", "1/8", "1/16", "1/32", "1/8 T", "1/16 T"}, {1, 0.5, 0.25, 0.125, 1.0 / 3, 1.0 / 6},
-		[=] { return m->slicing.gridBeats; }, [=](double v) { m->slicing.gridBeats = v; reslice(); }));
 	s.push_back(choice<float>("Slicing", "Sensitivity", pct, frac,
 		[=] { return m->slicing.sensitivity; }, [=](float v) { m->slicing.sensitivity = v; reslice(); }));
 	s.push_back(choice<float>("Slicing", "Grid snap", pct, frac,
@@ -80,12 +71,3 @@ void appendSettingsMenus(ui::Menu* menu, Spools* m) {
 	}
 }
 
-void openSettingMenu(const Setting& s) {
-	ui::Menu* menu = createMenu();
-	menu->addChild(createMenuLabel(s.name));
-	size_t cur = s.get();
-	for (size_t i = 0; i < s.options.size(); i++) {
-		auto set = s.set;
-		menu->addChild(createCheckMenuItem(s.options[i], "", [=] { return i == cur; }, [=] { set(i); }));
-	}
-}

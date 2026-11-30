@@ -27,8 +27,7 @@ struct SliceParams {
 	float pitch = 0;                   // semitones
 	float cutoff = 0, res = 0;         // octaves, 0..1
 	float xfade = 0;                   // seconds
-	float sendA = 0, sendB = 0;        // 0..1, levels into the SEND A/B outputs
-	float cvA = 0, cvB = 0;            // volts at the CV A/B outputs while the slice plays
+	float decay = 0;                   // added to the DECAY knob (0..1)
 	bool reverse = false;
 	TailMode tail = TailMode::Inherit;
 	// Loop tail: points in seconds from the slice start. loopEnd <= loopStart means "automatic":
@@ -60,7 +59,6 @@ struct CropSpec {
 	Range resolve(const Audio& source, double bpm) const;
 };
 
-struct Pattern;
 
 struct Loop {
 	std::shared_ptr<const Audio> source;  // whole decoded file
@@ -76,7 +74,6 @@ struct Loop {
 	std::shared_ptr<const WaveformMips> mips;  // shared by slice edits of the same crop
 	std::shared_ptr<const OnsetEnvelope> onsets;  // cached analysis of `audio`, or null
 	std::shared_ptr<const std::vector<SliceFeatures>> features;  // one per slice, or null until analysed
-	std::shared_ptr<const Pattern> pattern;  // Pattern mode's slice remap, or null until made from the slices
 	std::string spls;                        // Spools' own WAV chunk as loaded (JSON), applied by the module
 
 	size_t sliceEnd(size_t i) const { return i + 1 < slices.size() ? slices[i + 1].start : audio->frames; }

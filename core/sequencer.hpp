@@ -33,7 +33,7 @@ struct SeqEvent {
 	bool phraseStart = false; // first slice of a newly triggered phrase
 	bool endOfPhrase = false; // a pass just completed (EOC)
 	bool release = false;     // the phrase is over: let the voice release
-	// Pattern steps add their own settings to the slice's.
+	// Settings an event adds to the slice's own.
 	float duration = 1;       // multiplies the gate length
 	float pitch = 0;          // semitones
 	bool reverse = false;     // flips the slice's direction
