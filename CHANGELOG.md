@@ -2,6 +2,12 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.12.3
+
+- The screen is restyled as a hardware LCD: black in a bezel, Rack's ShareTechMono font, and glowing lines. The waveform is drawn as per-slice outlines in cyan, the playing slice in amber, playheads in white.
+- The left gutter shows the five selectors' settings at the ends of their leader lines, and the bottom row shows the seven knob values above their knobs in matching colours. With slices selected, those are the selection's values and the header names the slice.
+- The tab row is gone; CROP is a button in the header.
+
 ## 2.12.2
 
 - New 32 HP panel, drawn in NanoVG: title and maker line, screws, a bezelled LCD, the five selectors down the left with leader lines into the screen, seven pastel knobs each with a CV amount and jack, V/OCT and GATE on the left, CLOCK/RESET/RUN along the bottom and the outputs in a dark box. Light and dark follow Rack's panel setting.

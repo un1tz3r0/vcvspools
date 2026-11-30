@@ -15,7 +15,11 @@ Spools is a loop player and slicer for VCV Rack 2, in the spirit of Reason's Dr.
 
 The panel is 32 HP and follows Rack's light or dark panel setting.
 
-- **Display**: the loop, one colour per slice, with beat and bar lines, a playhead per voice and the region marked by an amber bracket (slices outside it are dimmed). The header shows the file, the slice count, the length and the current BPM (a `?` means it was guessed).
+- **Screen**: a black LCD in a bezel.
+  - The header shows the file name, the source (REX or ACID), the slice count (or the selected slice), the current BPM in amber (a `?` means it was guessed) and the **CROP** button.
+  - The left gutter shows each selector's setting at the end of its line.
+  - The middle shows the loop with beat and bar lines. Each slice's waveform is outlined in cyan; the slice now playing turns amber, slices outside the region are dimmed, and playheads are white. Slice numbers run underneath.
+  - The bottom row shows each knob's value above it, in the knob's colour. With slices selected, it shows the selection's values.
 - **Selectors** (the left column; each value shows on the screen at the end of its line): MODE (Note or Loop), TAIL (Ring, Cut, Loop, Stretch), DIR (forward, reverse, ping-pong, random), SLICE (Off, Auto, 1/4 … 1/32) and FILTER (off, low-pass, band-pass, high-pass).
 - **Knobs**, each with a CV amount (the small black knob) and a CV jack beneath it: START (start slice), LENGTH (slices per phrase), PITCH, DECAY, CUTOFF, RES and LEVEL.
 - **Inputs**: V/OCT, GATE, CLOCK, RUN and RESET. **Outputs**: L, R, SLICE, TRIG and EOC.
@@ -61,7 +65,7 @@ The **TAIL** selector decides what a slice does when its time slot and its audio
 
 ## Crop and tempo
 
-Click **CROP** at the right of the tab row to see the whole file, with the cropped part bright between two amber handles. Drag a handle to move that edge, or drag inside the window to slide it. The new crop applies when you let go. Click **CROP** again to go back to the slices.
+Click **CROP** at the right of the header to see the whole file, with the cropped part bright between two amber handles. Drag a handle to move that edge, or drag inside the window to slide it. The new crop applies when you let go. Click **CROP** again to go back to the slices.
 
 Right-click → **Crop** sets the crop by typing. Type a start and a length and press Enter. A bare number uses the chosen **Units**; a suffix overrides it: `1.5 s`, `250 ms`, `4 b` (beats), `2 bars`, `1000 smp`. Leave the length empty to play to the end, or pick **Whole file**. Cropping plain audio slices it again; REX and Acidized files keep the slices inside the crop.
 

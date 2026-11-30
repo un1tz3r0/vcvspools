@@ -1,4 +1,5 @@
 #include <cmath>
+#include "Layout.hpp"
 #include "Page.hpp"
 #include "core/color.hpp"
 #include "core/edit.hpp"
@@ -8,31 +9,18 @@ using namespace theme;
 
 namespace {
 
-constexpr float kHeader = 18, kFooter = 15;
+constexpr float kFooter = 34;  // slice numbers, then the knob value row
 
 NVGcolor withAlpha(NVGcolor c, float a) { c.a = a; return c; }
-
-// Draws a small outlined label, right-aligned at x; returns its left edge.
-float badge(const DisplayContext& ctx, float right, float baseline, const std::string& s, NVGcolor c) {
-	nvgFontSize(ctx.vg, kBody);
-	float w = nvgTextBounds(ctx.vg, 0, 0, s.c_str(), nullptr, nullptr) + 10;
-	nvgBeginPath(ctx.vg);
-	nvgRoundedRect(ctx.vg, right - w + 0.5f, baseline - 11.5f, w - 1, 15, 3);
-	nvgStrokeColor(ctx.vg, c);
-	nvgStrokeWidth(ctx.vg, 1);
-	nvgStroke(ctx.vg);
-	ctx.text(right - w / 2, baseline, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE, kBody, c, s);
-	return right - w;
-}
 
 // Where things are on the page, in page-area coordinates, for drawing and hit-testing alike.
 struct Geometry {
 	float top, bottom, x0, x1;
 	double frames, viewStart, viewSpan;  // view in fractions of the loop
 	Geometry(const DisplayContext& ctx, const Loop& l) {
-		top = kHeader;
+		top = kHeader + 4;
 		bottom = ctx.area.size.y - kFooter;
-		x0 = kPad;
+		x0 = layout::kGutter;
 		x1 = ctx.area.size.x - kPad;
 		frames = double(l.audio->frames);
 		viewSpan = ctx.module ? ctx.module->viewSpan : 1;
@@ -69,26 +57,7 @@ struct LoopPage : Page {
 		return sourceMips;
 	}
 
-	static math::Rect cropButton(math::Rect bar) { return math::Rect(Vec(bar.pos.x + bar.size.x - 64, 3), Vec(64, kTabH - 6)); }
-
-	void drawToolbar(const DisplayContext& ctx, math::Rect bar) override {
-		if (!ctx.module || !ctx.loop) return;
-		math::Rect r = cropButton(bar);
-		const bool on = ctx.module->cropView;
-		nvgBeginPath(ctx.vg);
-		nvgRoundedRect(ctx.vg, r.pos.x + 0.5f, r.pos.y + 0.5f, r.size.x - 1, r.size.y - 1, 3);
-		if (on) { nvgFillColor(ctx.vg, kAccent); nvgFill(ctx.vg); }
-		nvgStrokeColor(ctx.vg, on ? kAccent : kDim);
-		nvgStrokeWidth(ctx.vg, 1);
-		nvgStroke(ctx.vg);
-		ctx.text(r.pos.x + r.size.x / 2, r.pos.y + 12, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE, kBody, on ? kBg : kText, "CROP");
-	}
-
-	bool onToolbarButton(const DisplayContext& ctx, math::Rect bar, Vec pos) override {
-		if (!ctx.module || !ctx.loop || !cropButton(bar).contains(pos)) return false;
-		ctx.module->cropView = !ctx.module->cropView;
-		return true;
-	}
+	static math::Rect cropButton(const DisplayContext& ctx) { return math::Rect(Vec(ctx.area.size.x - kPad - 40, 4), Vec(40, 16)); }
 
 	Range shownCrop(const Loop& l) const { return previewing ? cropPreview : l.crop; }
 
@@ -97,14 +66,10 @@ struct LoopPage : Page {
 		const Audio& src = *l.source;
 		const WaveformMips& mips = mipsOf(l);
 		const float ax = ctx.area.pos.x, ay = ctx.area.pos.y, h = ctx.area.size.y;
-		const float top = ay + kHeader, bottom = ay + h - kFooter, mid = (top + bottom) / 2, amp = (bottom - top) / 2 - 2;
-		const float x0 = ax + kPad, x1 = ax + ctx.area.size.x - kPad;
+		const float top = ay + kHeader + 4, bottom = ay + h - kFooter, mid = (top + bottom) / 2, amp = (bottom - top) / 2 - 2;
+		const float x0 = ax + layout::kGutter, x1 = ax + ctx.area.size.x - kPad;
 		auto fx = [&](double f) { return x0 + float(f / double(src.frames)) * (x1 - x0); };
 		const Range c = shownCrop(l);
-		const double sr = src.sampleRate;
-
-		ctx.text(x0, ay + 15, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, kReadout, kText,
-			string::f("Crop %.3f – %.3f s  (%.3f s of %.2f s)", c.start / sr, c.end / sr, c.length() / sr, src.seconds()));
 
 		const float ca = fx(double(c.start)), cb = fx(double(c.end));
 		ctx.fillRect(ca, top, cb - ca, bottom - top, nvgRGBA(0xff, 0xc8, 0x57, 0x18));
@@ -117,7 +82,7 @@ struct LoopPage : Page {
 				hi = std::max(hi, pk.hi);
 			}
 			const bool inside = x >= ca && x < cb;
-			ctx.fillRect(x, mid - clamp(hi, -1.f, 1.f) * amp, 1.f, std::max(1.f, (hi - lo) * amp), inside ? kText : nvgRGBA(0xa8, 0xa8, 0xae, 0x60));
+			ctx.fillRect(x, mid - clamp(hi, -1.f, 1.f) * amp, 1.f, std::max(1.f, (hi - lo) * amp), inside ? kWave : withAlpha(kWaveDim, 0.6f));
 		}
 		if (!previewing)  // the slices belong to the current crop; hide them while it is being changed
 			for (auto& s : l.slices) ctx.fillRect(fx(double(s.start + l.crop.start)), top, 1, bottom - top, nvgRGBA(0xff, 0xff, 0xff, 0x40));
@@ -125,18 +90,18 @@ struct LoopPage : Page {
 			ctx.fillRect(x - 1, top, 2, bottom - top, kAccent);
 			ctx.fillRect(x - 4, top, 8, 8, kAccent);
 		}
-		ctx.text(x0, bottom + 12, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, 11, kDim, "0 s");
-		ctx.text(x1, bottom + 12, NVG_ALIGN_RIGHT | NVG_ALIGN_BASELINE, 11, kDim, string::f("%.2f s", src.seconds()));
+		ctx.text(x0, bottom + 12, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, kBody, kDim, "0 s");
+		ctx.text(x1, bottom + 12, NVG_ALIGN_RIGHT | NVG_ALIGN_BASELINE, kBody, kDim, string::f("%.2f s", src.seconds()));
 	}
 
 	double sourceFrame(const DisplayContext& ctx, const Loop& l, float px) const {
-		const float x0 = kPad, x1 = ctx.area.size.x - kPad;
+		const float x0 = layout::kGutter, x1 = ctx.area.size.x - kPad;
 		return std::clamp(double(px - x0) / (x1 - x0), 0.0, 1.0) * double(l.source->frames);
 	}
 
 	bool cropButtonPress(const DisplayContext& ctx, Vec pos) {
 		const Loop& l = *ctx.loop;
-		const float x0 = kPad, x1 = ctx.area.size.x - kPad;
+		const float x0 = layout::kGutter, x1 = ctx.area.size.x - kPad;
 		auto fx = [&](double f) { return x0 + float(f / double(l.source->frames)) * (x1 - x0); };
 		cropPreview = l.crop;
 		const double f = sourceFrame(ctx, l, pos.x);
@@ -161,8 +126,6 @@ struct LoopPage : Page {
 		cropPreview = c;
 		previewing = true;
 	}
-
-	const char* title() const override { return "LOOP"; }
 
 	static void region(Spools*, const Loop& l, int& r0, int& rn) { PhraseParams().region(l, r0, rn); }
 
@@ -196,6 +159,12 @@ struct LoopPage : Page {
 		Geometry g(ctx, l);
 		dragBase = dragResult = ctx.loop;
 		drag = Drag::None;
+		if (pos.y < kHeader && e.button == GLFW_MOUSE_BUTTON_LEFT) {
+			if (cropButton(ctx).contains(pos)) m->cropView = !m->cropView;
+			else m->selected().clear();
+			return true;
+		}
+		if (pos.x < g.x0 - 4) return true;  // the selector gutter
 		if (m->cropView) return e.button == GLFW_MOUSE_BUTTON_LEFT && cropButtonPress(ctx, pos);
 		if (e.button == GLFW_MOUSE_BUTTON_MIDDLE) { drag = Drag::Scroll; scrollAnchor = pos.x; return true; }
 		if (e.button != GLFW_MOUSE_BUTTON_LEFT) return false;
@@ -319,112 +288,227 @@ struct LoopPage : Page {
 		return true;
 	}
 
+	// A line with a soft glow: a wide faint stroke under a thin bright one.
+	static void glowStroke(NVGcontext* vg, NVGcolor c, float width) {
+		nvgStrokeColor(vg, withAlpha(c, c.a * 0.22f));
+		nvgStrokeWidth(vg, width + 2.5f);
+		nvgStroke(vg);
+		nvgStrokeColor(vg, c);
+		nvgStrokeWidth(vg, width);
+		nvgStroke(vg);
+	}
+
+	// The knob values as the LCD's bottom row shows them, one per knob column (DESIGN §14.1).
+	static std::string knobValue(Spools* m, const Loop* l, int knob) {
+		auto v = [&](int id) { return m->params[id].getValue(); };
+		switch (knob) {
+			case 0: {
+				int r0 = 0, rn = 1;
+				if (l) region(m, *l, r0, rn);
+				return string::f("%d", r0 + int(std::lround(clamp(v(Spools::START_PARAM), 0.f, 1.f) * float(rn - 1))) + 1);
+			}
+			case 1: return string::f("%d", int(v(Spools::LENGTH_PARAM)));
+			case 2: return string::f("%+.1f", v(Spools::PITCH_PARAM));
+			case 3: {
+				if (v(Spools::DECAY_PARAM) >= 1.f) return "FULL";
+				const float s = decayEnvelope(v(Spools::DECAY_PARAM)).d;
+				return s < 1.f ? string::f("%.0fms", s * 1000.f) : string::f("%.2fs", s);
+			}
+			case 4: {
+				const float hz = 261.6256f * std::exp2(v(Spools::CUTOFF_PARAM));
+				return hz >= 1000.f ? string::f("%.1fk", hz / 1000.f) : string::f("%.0f", hz);
+			}
+			case 5: return string::f("%.2f", v(Spools::RES_PARAM));
+			default: {
+				const float g = v(Spools::VOLUME_PARAM);
+				return g < 0.001f ? "-inf" : string::f("%+.0fdB", 20.f * std::log10(g));
+			}
+		}
+	}
+
+	// Gutter (selector values at the ends of their leader lines) and the knob value row.
+	static void drawFrame(const DisplayContext& ctx) {
+		NVGcontext* vg = ctx.vg;
+		const float w = ctx.area.size.x, h = ctx.area.size.y, gx = layout::kGutter - 4;
+		const math::Rect scr = layout::screen();
+		nvgBeginPath(vg);
+		nvgMoveTo(vg, gx + 0.5f, kHeader + 4);
+		nvgLineTo(vg, gx + 0.5f, h - kFooter + 14);
+		nvgMoveTo(vg, kPad, kHeader + 0.5f);
+		nvgLineTo(vg, w - kPad, kHeader + 0.5f);
+		nvgMoveTo(vg, gx, h - 20.5f);
+		nvgLineTo(vg, w - kPad, h - 20.5f);
+		nvgStrokeColor(vg, nvgRGBA(0xff, 0xff, 0xff, 0x28));
+		nvgStrokeWidth(vg, 1);
+		nvgStroke(vg);
+		Spools* m = ctx.module;
+		static const std::vector<std::vector<std::string>> names = {
+			{"NOTE", "LOOP"}, {"RING", "CUT", "LOOP", "STRETCH"}, {"FWD", "REV", "PING", "RAND"},
+			{"OFF", "AUTO", "1/4", "1/8", "1/16", "1/32"}, {"OFF", "LP", "BP", "HP"}};
+		static const int ids[] = {Spools::MODE_PARAM, Spools::TAIL_PARAM, Spools::DIRECTION_PARAM, Spools::SLICE_PARAM, Spools::FILTER_TYPE_PARAM};
+		for (int i = 0; i < layout::kSelectors; i++) {
+			const size_t k = m ? size_t(clamp(int(m->params[ids[i]].getValue()), 0, int(names[i].size()) - 1)) : 0;
+			ctx.text(kPad, layout::selY(i) + 2 - scr.pos.y + 5, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, kReadout, kAccent, names[i][k]);
+		}
+		if (!m) return;
+		for (int i = 0; i < layout::kKnobs; i++)
+			ctx.text(layout::knobX(i) - scr.pos.x, h - 6, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE, kReadout, layout::accent(i).text,
+				knobValue(m, ctx.loop.get(), i));
+	}
+
+	void drawHeader(const DisplayContext& ctx) {
+		NVGcontext* vg = ctx.vg;
+		Spools* module = ctx.module;
+		const Loop& loop = *ctx.loop;
+		const float hy = 17;
+		const math::Rect cb = cropButton(ctx);
+		const bool on = module->cropView;
+		nvgBeginPath(vg);
+		nvgRoundedRect(vg, cb.pos.x + 0.5f, cb.pos.y + 0.5f, cb.size.x - 1, cb.size.y - 1, 3);
+		if (on) { nvgFillColor(vg, kAccent); nvgFill(vg); }
+		nvgStrokeColor(vg, on ? kAccent : kDim);
+		nvgStrokeWidth(vg, 1);
+		nvgStroke(vg);
+		ctx.text(cb.pos.x + cb.size.x / 2, hy - 1, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE, kBody, on ? kBg : kText, "CROP");
+
+		float right = cb.pos.x - 8;
+		auto item = [&](const std::string& s, float size, NVGcolor c) {
+			nvgFontSize(vg, size);
+			ctx.text(right, hy, NVG_ALIGN_RIGHT | NVG_ALIGN_BASELINE, size, c, s);
+			right -= nvgTextBounds(vg, 0, 0, s.c_str(), nullptr, nullptr) + 8;
+		};
+		item(string::f("%.1f%s", module->currentBpm.load(), loop.bpmKnown ? "" : "?"), kTitle, kAccent);
+		const size_t n = loop.slices.size(), nsel = module->selected().size();
+		if (nsel == 1) item(string::f("SLICE %zu", module->selected()[0] + 1), kReadout, kAccent);
+		else if (nsel > 1) item(string::f("%zu SEL", nsel), kReadout, kAccent);
+		else item(string::f("%zu SL", n), kReadout, kDim);
+		if (loop.origin == Origin::Rex) item("REX", kReadout, kDim);
+		else if (loop.origin == Origin::Acid) item("ACID", kReadout, kDim);
+
+		std::string left = system::getFilename(loop.sourcePath);
+		if (left.empty()) left = "untitled";
+		if (on) {
+			const Range c = shownCrop(loop);
+			const double sr = loop.source->sampleRate;
+			left = string::f("CROP %.3f-%.3f s", c.start / sr, c.end / sr);
+		}
+		std::string err = module->getStatus();
+		if (!err.empty()) left = "! " + err;
+		nvgSave(vg);
+		nvgIntersectScissor(vg, 0, 0, right - 4, kHeader);
+		ctx.text(kPad, hy, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, kTitle, err.empty() ? kText : kAccent, left);
+		nvgRestore(vg);
+	}
+
 	void draw(const DisplayContext& ctx) override {
 		NVGcontext* vg = ctx.vg;
-		const float ax = ctx.area.pos.x, ay = ctx.area.pos.y, w = ctx.area.size.x, h = ctx.area.size.y;
+		const float w = ctx.area.size.x, h = ctx.area.size.y;
 		Spools* module = ctx.module;
 		const auto& loop = ctx.loop;
+		drawFrame(ctx);
 		if (!loop) {
-			std::string msg = !module ? "SPOOLS" : module->loading ? "Loading…" : "Right-click › Load sample…";
-			ctx.text(ax + w / 2, ay + h / 2, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE, 16, kText, msg);
+			std::string msg = !module ? "SPOOLS" : module->loading ? "LOADING..." : "RIGHT-CLICK > LOAD SAMPLE";
+			const float cx = (layout::kGutter + w - kPad) / 2;
+			ctx.text(cx, h / 2 - 4, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE, kTitle, kText, msg);
 			if (module) {
 				std::string err = module->getStatus();
-				if (!err.empty()) ctx.text(ax + w / 2, ay + h / 2 + 22, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE, kBody, kDim, err);
+				if (!err.empty()) ctx.text(cx, h / 2 + 16, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE, kBody, kAccent, err);
 			}
 			return;
 		}
+		drawHeader(ctx);
 		if (module->cropView) return drawCrop(ctx);
 		const Audio& a = *loop->audio;
 		const size_t n = loop->slices.size();
 
-		// Slice hues: evenly spaced OKLCH hues at one lightness, so no slice looks louder than another.
-		std::vector<NVGcolor> hue(n);
-		for (size_t i = 0; i < n; i++) {
-			Rgb c = oklch(0.78f, 0.13f, sliceHue(i, n));
-			hue[i] = nvgRGBf(c.r, c.g, c.b);
-		}
-
-		// Header: file name left; badges, slice count and the BPM readout right.
-		std::string name = loop->sourcePath.empty() ? "untitled" : system::getFilename(loop->sourcePath);
-		const float hy = ay + 15;
-		float right = ax + w - kPad;
-		nvgFontSize(vg, 16);
-		std::string bpm = string::f("%.1f%s", module->currentBpm.load(), loop->bpmKnown ? "" : "?");
-		ctx.text(right, hy, NVG_ALIGN_RIGHT | NVG_ALIGN_BASELINE, 16, kText, bpm);
-		right -= nvgTextBounds(vg, 0, 0, bpm.c_str(), nullptr, nullptr) + 4;
-		const size_t nsel = module->selected().size();
-		std::string info = nsel ? string::f("%zu of %zu selected   BPM", nsel, n) : string::f("%zu slice%s  %.2f s   BPM", n, n == 1 ? "" : "s", a.seconds());
-		nvgFontSize(vg, kReadout);
-		ctx.text(right, hy, NVG_ALIGN_RIGHT | NVG_ALIGN_BASELINE, kReadout, kDim, info);
-		right -= nvgTextBounds(vg, 0, 0, info.c_str(), nullptr, nullptr) + 8;
-		if (loop->origin == Origin::Rex) right = badge(ctx, right, hy, "REX unofficial", kAccent) - 6;
-		if (module->params[Spools::MODE_PARAM].getValue() == Spools::kLoopMode) right = badge(ctx, right, hy, "LOOP MODE", kText) - 6;
-		nvgSave(vg);
-		nvgScissor(vg, ax, ay, right - ax - 4, kHeader);
-		ctx.text(ax + kPad, hy, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, kReadout, kText, name);
-		nvgRestore(vg);
-		std::string err = module->getStatus();
-		if (!err.empty()) ctx.text(ax + w / 2, hy, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE, kBody, kText, "⚠ " + err);
-
 		const Geometry g(ctx, *loop);
-		const float top = ay + g.top, bottom = ay + g.bottom, mid = (top + bottom) / 2, amp = (bottom - top) / 2 - 2;
-		const float x0 = ax + g.x0, x1 = ax + g.x1;
-		auto frameX = [&](double f) { return ax + g.x(f); };
+		const float top = g.top, bottom = g.bottom, mid = (top + bottom) / 2, amp = (bottom - top) / 2 - 2;
+		const float x0 = g.x0, x1 = g.x1;
+		auto frameX = [&](double f) { return g.x(f); };
 		nvgSave(vg);
-		nvgIntersectScissor(vg, x0, ay, x1 - x0, h);
+		nvgIntersectScissor(vg, x0, 0, x1 - x0, h);
 
 		int r0 = 0, rn = int(n);
 		region(module, *loop, r0, rn);
 		auto inRegion = [&](size_t i) { return int(i) >= r0 && int(i) < r0 + rn; };
-		for (size_t i = 0; i < n; i++) {
-			float xa = frameX(double(loop->slices[i].start)), xb = frameX(double(loop->sliceEnd(i)));
-			ctx.fillRect(xa, top, xb - xa, bottom - top, withAlpha(hue[i], inRegion(i) ? 0.10f : 0.03f));
+		std::vector<bool> playing(n, false);
+		for (int c = 0; c < module->activeChannels; c++) {
+			const int s = module->playingSlice[c];
+			if (s >= 0 && size_t(s) < n && module->playheads[c] >= 0.f) playing[size_t(s)] = true;
 		}
+		auto colour = [&](size_t i) { return playing[i] ? kAccent : inRegion(i) ? kWave : kWaveDim; };
 
 		// Beat and bar grid at the loop's own tempo.
 		const double framesPerBeat = a.sampleRate * 60.0 / loop->bpm;
 		const int beatsPerBar = std::max(1, loop->meterNum * 4 / std::max(1, loop->meterDen));
 		if (frameX(framesPerBeat) - frameX(0) >= 4)
-			for (int b = 1; b * framesPerBeat < a.frames; b++) {
-				bool bar = b % beatsPerBar == 0;
-				ctx.fillRect(std::round(frameX(b * framesPerBeat)), top, 1, bottom - top, nvgRGBA(0xff, 0xff, 0xff, bar ? 0x38 : 0x14));
-			}
+			for (int b = 1; b * framesPerBeat < a.frames; b++)
+				ctx.fillRect(std::round(frameX(b * framesPerBeat)), top, 1, bottom - top, nvgRGBA(0xff, 0xff, 0xff, b % beatsPerBar ? 0x0c : 0x20));
 
-		// Waveform: one min/max bar per pixel, coloured by slice.
+		// Waveform per slice: a faint fill, and its upper and lower edges as glowing lines.
+		struct Column { float x, hi, lo; };
+		std::vector<Column> cols;
 		size_t si = 0;
+		auto flush = [&](size_t slice) {
+			if (cols.empty()) return;
+			const NVGcolor c = colour(slice);
+			nvgBeginPath(vg);
+			nvgMoveTo(vg, cols[0].x, cols[0].hi);
+			for (auto& k : cols) nvgLineTo(vg, k.x, k.hi);
+			for (size_t j = cols.size(); j-- > 0;) nvgLineTo(vg, cols[j].x, cols[j].lo);
+			nvgClosePath(vg);
+			nvgFillColor(vg, withAlpha(c, 0.22f));
+			nvgFill(vg);
+			for (bool upper : {true, false}) {
+				nvgBeginPath(vg);
+				nvgMoveTo(vg, cols[0].x, upper ? cols[0].hi : cols[0].lo);
+				for (auto& k : cols) nvgLineTo(vg, k.x, upper ? k.hi : k.lo);
+				glowStroke(vg, c, 1.f);
+			}
+			cols.clear();
+		};
 		for (float x = x0; x < x1; x += 1.f) {
-			size_t f0 = size_t(g.frame(x - ax)), f1 = std::max(f0 + 1, size_t(g.frame(x + 1 - ax)));
-			while (si + 1 < n && loop->slices[si + 1].start <= f0) si++;
+			size_t f0 = size_t(g.frame(x)), f1 = std::max(f0 + 1, size_t(g.frame(x + 1)));
+			size_t s = si;
+			while (s + 1 < n && loop->slices[s + 1].start <= f0) s++;
+			if (s != si) { flush(si); si = s; }
 			float lo = 0, hi = 0;
 			for (int c = 0; c < a.channels; c++) {
 				auto pk = loop->mips->peak(c, f0, f1, a);
 				lo = std::min(lo, pk.lo);
 				hi = std::max(hi, pk.hi);
 			}
-			ctx.fillRect(x, mid - clamp(hi, -1.f, 1.f) * amp, 1.f, std::max(1.f, (hi - lo) * amp), withAlpha(hue[si], inRegion(si) ? 0.95f : 0.30f));
+			cols.push_back({x + 0.5f, mid - clamp(hi, -1.f, 1.f) * amp, mid - clamp(lo, -1.f, 1.f) * amp});
+		}
+		flush(si);
+
+		// Slice boundaries, and slice numbers under the waveform.
+		for (size_t i = 0; i < n; i++) {
+			const float x = frameX(double(loop->slices[i].start)), next = frameX(double(loop->sliceEnd(i)));
+			if (i) ctx.fillRect(std::round(x), top, 1, bottom - top, nvgRGBA(0xff, 0xff, 0xff, 0x30));
+			if (next - x >= 16)
+				ctx.text((x + next) / 2, bottom + 12, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE, kBody,
+					playing[i] ? kAccent : inRegion(i) ? kDim : withAlpha(kDim, 0.55f), string::f("%zu", i + 1));
 		}
 
 		// Region bracket, with grab tabs at its top corners.
 		{
-			float ra = frameX(double(loop->slices[size_t(r0)].start)), rb = frameX(double(loop->sliceEnd(size_t(r0 + rn - 1))));
-			NVGcolor c = withAlpha(kAccent, rn < int(n) ? 0.9f : 0.45f);
-			for (float x : {ra, rb - 2}) ctx.fillRect(x, top, 2, bottom - top, c);
-			ctx.fillRect(ra, top, rb - ra, 2, c);
-			ctx.fillRect(ra, top, 6, 7, c);
-			ctx.fillRect(rb - 6, top, 6, 7, c);
+			const float ra = frameX(double(loop->slices[size_t(r0)].start)), rb = frameX(double(loop->sliceEnd(size_t(r0 + rn - 1))));
+			const NVGcolor c = withAlpha(kAccent, rn < int(n) ? 0.85f : 0.4f);
+			for (float x : {ra, rb - 1}) ctx.fillRect(x, top - 2, 1, bottom - top + 4, c);
+			ctx.fillRect(ra, top - 2, 6, 5, c);
+			ctx.fillRect(rb - 6, top - 2, 6, 5, c);
 		}
 
-		// Selected slices: outline plus trim handles along the bottom.
+		// Selected slices: a bright outline, and trim handles along the bottom.
 		for (size_t i : module->selected()) {
 			if (i >= n) continue;
-			float xa = frameX(double(loop->slices[i].start)), xb = frameX(double(loop->sliceEnd(i)));
+			const float xa = frameX(double(loop->slices[i].start)), xb = frameX(double(loop->sliceEnd(i)));
 			nvgBeginPath(vg);
-			nvgRect(vg, xa + 1, top + 1, xb - xa - 2, bottom - top - 2);
-			nvgStrokeColor(vg, kText);
-			nvgStrokeWidth(vg, 2);
-			nvgStroke(vg);
+			nvgRoundedRect(vg, xa + 1.5f, top + 0.5f, xb - xa - 3, bottom - top - 1, 2);
+			glowStroke(vg, kText, 1.f);
 			for (bool end : {false, true}) {
-				float tx = ax + trimX(g, *loop, i, end);
+				const float tx = trimX(g, *loop, i, end);
 				nvgBeginPath(vg);
 				nvgMoveTo(vg, tx, bottom - kHandleBand);
 				nvgLineTo(vg, tx, bottom);
@@ -435,35 +519,21 @@ struct LoopPage : Page {
 			}
 		}
 
-		// Slice boundaries with index labels.
-		for (size_t i = 0; i < n; i++) {
-			float x = frameX(double(loop->slices[i].start));
-			nvgBeginPath(vg);
-			nvgMoveTo(vg, x + 0.5f, top);
-			nvgLineTo(vg, x + 0.5f, bottom);
-			nvgStrokeColor(vg, nvgRGBA(0xff, 0xff, 0xff, 0x50));
-			nvgStrokeWidth(vg, 1.f);
-			nvgStroke(vg);
-			float next = frameX(double(loop->sliceEnd(i)));
-			if (next - x >= 18) ctx.text(x + 3, bottom + 12, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, 11, kDim, string::f("%zu", i + 1));
-		}
-
 		// Playheads.
 		for (int c = 0; c < module->activeChannels; c++) {
-			float pos = module->playheads[c];
-			int s = module->playingSlice[c];
-			if (pos < 0 || s < 0) continue;
-			if (size_t(s) >= n) continue;
-			ctx.fillRect(frameX(pos) - 1, top, 2, bottom - top, hue[size_t(s)]);
-			float sa = frameX(double(loop->slices[size_t(s)].start));
-			ctx.fillRect(sa, bottom - 3, frameX(double(loop->sliceEnd(size_t(s)))) - sa, 3, hue[size_t(s)]);
+			const float pos = module->playheads[c];
+			if (pos < 0 || module->playingSlice[c] < 0) continue;
+			nvgBeginPath(vg);
+			nvgMoveTo(vg, frameX(pos), top);
+			nvgLineTo(vg, frameX(pos), bottom);
+			glowStroke(vg, kText, 1.5f);
 		}
 		nvgRestore(vg);
 
-		// Zoomed: a scroll bar under the slice numbers shows which part is visible.
+		// Zoomed: a scroll bar along the top of the waveform shows which part is visible.
 		if (g.viewSpan < 1) {
-			ctx.fillRect(x0, ay + h - 2, x1 - x0, 2, nvgRGBA(0xff, 0xff, 0xff, 0x20));
-			ctx.fillRect(x0 + float(g.viewStart) * (x1 - x0), ay + h - 2, float(g.viewSpan) * (x1 - x0), 2, kDim);
+			ctx.fillRect(x0, kHeader + 1, x1 - x0, 2, nvgRGBA(0xff, 0xff, 0xff, 0x20));
+			ctx.fillRect(x0 + float(g.viewStart) * (x1 - x0), kHeader + 1, float(g.viewSpan) * (x1 - x0), 2, kDim);
 		}
 	}
 };

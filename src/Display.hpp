@@ -3,12 +3,10 @@
 #include <vector>
 #include "Page.hpp"
 
-// The module's screen: a tab row choosing one of several pages. Drawn on the light layer so it stays lit
-// in a dimmed room.
+// The module's LCD. Drawn on the light layer so it stays lit in a dimmed room.
 struct SpoolsDisplay : widget::OpaqueWidget {
 	Spools* module = nullptr;
-	std::vector<std::unique_ptr<Page>> pages;
-	int fallbackPage = 0;  // used when there is no module (library preview)
+	std::unique_ptr<Page> page;
 
 	SpoolsDisplay();
 	void drawLayer(const DrawArgs& args, int layer) override;
@@ -21,8 +19,5 @@ struct SpoolsDisplay : widget::OpaqueWidget {
 
 private:
 	Vec dragPos;
-	int& current();
 	DisplayContext context(NVGcontext* vg = nullptr);
-	float tabRight(int i) const;
-	math::Rect toolbar() const;
 };
