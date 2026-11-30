@@ -2,6 +2,12 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.13.2
+
+- Sidecar files: a loop's slices, per-slice settings, tempo, crop and region are written to `<file>.spools.json` a second after auto-slicing or any slice edit. Writes are atomic and skipped when nothing changed.
+- Loading checks the sidecar first and ignores it when the audio's size or modification time has changed. A patch's own slice map still wins.
+- The header shows SIDECAR when the slices came from one, and RO when the folder can't be written. *Write sidecar files* (Engine menu) turns writing off.
+
 ## 2.13.1
 
 - Slices come from the file (REX, Acidized WAV), then the SLICE selector, then one slice for the whole loop.

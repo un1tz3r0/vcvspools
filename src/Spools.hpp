@@ -25,6 +25,12 @@ struct SavedLoop {
 	int sliced = -1;  // spools::SliceSource, or -1 when the patch predates 2.13
 };
 
+// A loop's slice map without its file path, as the patch and sidecar files store it.
+json_t* loopToJson(const spools::Loop& l);
+std::shared_ptr<SavedLoop> savedLoopFromJson(json_t* j);
+// The sidecar next to `audioPath` (DESIGN §14.4), or null when it is missing, unreadable or older than the audio.
+std::shared_ptr<SavedLoop> readSidecar(const std::string& audioPath);
+
 json_t* sliceParamsToJson(const spools::SliceParams& p);
 void sliceParamsFromJson(json_t* j, spools::SliceParams& p);
 // The `spls` WAV chunk: per-slice settings, as JSON.
@@ -79,6 +85,7 @@ struct Spools : Module {
 	std::atomic<int> ppqn{1};
 	std::atomic<bool> eco{false};
 	std::atomic<bool> embedAudio{true};
+	std::atomic<bool> writeSidecars{true};
 	std::atomic<bool> retriggerPerNote{false};
 	std::atomic<float> loopXfade{0.01f};  // seconds
 	std::atomic<float> transientPreserve{1}, stretchTail{1};  // Stretch tail, 0..1
@@ -141,6 +148,13 @@ struct Spools : Module {
 	void setStatus(std::string s) { std::lock_guard<std::mutex> lock(statusMutex); status = std::move(s); }
 	std::string getStatus() { std::lock_guard<std::mutex> lock(statusMutex); return status; }
 	std::atomic<bool> loading{false};
+	// Sidecar files (DESIGN §14.4): the loop's slice map as last loaded or written, and the pending write (UI thread).
+	std::string sidecarText;                   // under statusMutex
+	const spools::Loop* sidecarSeen = nullptr;
+	double sidecarDue = 0;
+	std::atomic<bool> sidecarReadOnly{false};  // the last write failed
+	void syncSidecar();                        // UI thread, every frame
+	void writeSidecar(const std::string& audioPath, std::string text);  // on the worker
 	std::atomic<uint64_t> generation{0};
 	uint64_t savedGeneration = ~0ull;
 

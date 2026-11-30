@@ -330,6 +330,7 @@ struct SpoolsWidget : ModuleWidget {
 		if (auto* m = getModule<Spools>()) {
 			m->watchSliceSelector();
 			m->flushHistory();
+			m->syncSidecar();
 			m->ensureFeatures();
 			m->syncSelectionKnobs();
 		}

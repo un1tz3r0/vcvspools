@@ -385,6 +385,7 @@ struct LoopPage : Page {
 		static const char* badges[] = {"SIDECAR", nullptr, "AUTO", nullptr};
 		const char* badge = loop.sliced == SliceSource::File ? (loop.origin == Origin::Rex ? "REX" : "ACID") : badges[int(loop.sliced)];
 		if (badge) item(badge, kReadout, kDim);
+		if (module->sidecarReadOnly) item("RO", kReadout, kAccent);
 
 		std::string left = system::getFilename(loop.sourcePath);
 		if (left.empty()) left = "untitled";
