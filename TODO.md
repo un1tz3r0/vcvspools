@@ -66,7 +66,7 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
 
 - [ ] **2.12 Redesign: simpler panel and hardware-style LCD** (DESIGN §14)
   - [x] 2.12.1 Remove Pattern mode, sends/CV outputs, the envelopes (replaced by DECAY), trims, region/transport extras and the SLICE/PATTERN/SETTINGS pages; load old patches
-  - [ ] 2.12.2 32 HP NanoVG panel: selector column, seven CV knobs, I/O, leader lines, light/dark
+  - [x] 2.12.2 32 HP NanoVG panel: selector column, seven CV knobs, I/O, leader lines, light/dark
   - [ ] 2.12.3 LCD restyle: bezel, ShareTechMono, glow, selector gutter, value row, slice-edit readout
 
 - [ ] **2.13 Loading: auto-slice, sidecars, folder browser** (DESIGN §14.3–14.4)

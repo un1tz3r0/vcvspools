@@ -11,9 +11,13 @@ Spools is a loop player and slicer for VCV Rack 2, in the spirit of Reason's Dr.
 
 ## Panel
 
+![Panel](images/v3-dark.png)
+
+The panel is 32 HP and follows Rack's light or dark panel setting.
+
 - **Display**: the loop, one colour per slice, with beat and bar lines, a playhead per voice and the region marked by an amber bracket (slices outside it are dimmed). The header shows the file, the slice count, the length and the current BPM (a `?` means it was guessed).
-- **Selectors**: MODE (Note or Loop), TAIL (Ring, Cut, Loop, Stretch), DIR (forward, reverse, ping-pong, random), SLICE (Off, Auto, 1/4 … 1/32) and FILTER (off, low-pass, band-pass, high-pass).
-- **Knobs**, each with a CV amount and a CV jack: START (start slice), LENGTH (slices per phrase), PITCH, DECAY, CUTOFF, RES and LEVEL.
+- **Selectors** (the left column; each value shows on the screen at the end of its line): MODE (Note or Loop), TAIL (Ring, Cut, Loop, Stretch), DIR (forward, reverse, ping-pong, random), SLICE (Off, Auto, 1/4 … 1/32) and FILTER (off, low-pass, band-pass, high-pass).
+- **Knobs**, each with a CV amount (the small black knob) and a CV jack beneath it: START (start slice), LENGTH (slices per phrase), PITCH, DECAY, CUTOFF, RES and LEVEL.
 - **Inputs**: V/OCT, GATE, CLOCK, RUN and RESET. **Outputs**: L, R, SLICE, TRIG and EOC.
 
 Everything else is in the right-click menu.

@@ -2,6 +2,11 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.12.2
+
+- New 32 HP panel, drawn in NanoVG: title and maker line, screws, a bezelled LCD, the five selectors down the left with leader lines into the screen, seven pastel knobs each with a CV amount and jack, V/OCT and GATE on the left, CLOCK/RESET/RUN along the bottom and the outputs in a dark box. Light and dark follow Rack's panel setting.
+- The resizable panel is gone.
+
 ## 2.12.1
 
 The start of the redesign (DESIGN §14): fewer controls, closer to Reason's Dr. Octo Rex.
@@ -12,7 +17,7 @@ The start of the redesign (DESIGN §14): fewer controls, closer to Reason's Dr. 
 - **Loop** tail now uses the searched loop when a slice has no manual points; *Auto-loop* is gone as a separate mode.
 - **RESET** input replaces CONT. The region is the loop's own and is dragged on the display.
 - The panel layout is interim until 2.12.2.
-- Patches from 2.11 and earlier load with their slices and per-slice settings. Removed controls keep their ids so cables and knob values land in the right places; their settings are ignored. Tail settings saved as Auto-loop or Stretch may come back one position off.
+- Patches from 2.11 and earlier load with their slices and per-slice settings. Removed controls keep their ids so cables and knob values land in the right places; their settings are ignored. A global tail saved as Auto-loop comes back as Stretch.
 
 ## 2.11.1
 

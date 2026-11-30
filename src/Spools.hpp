@@ -6,7 +6,6 @@
 #include <string>
 #include "plugin.hpp"
 #include "core/exchange.hpp"
-#include "core/panel.hpp"
 #include "core/length.hpp"
 #include "core/loop.hpp"
 #include "core/slicing.hpp"
@@ -89,7 +88,6 @@ struct Spools : Module {
 	std::atomic<int> barsPerCycle{0};
 	// Display state (UI thread).
 	int displayPage = 0;
-	int panelHp = spools::kPanelMinHp;  // dragged with the resize handle
 	float viewStart = 0, viewSpan = 1;  // visible part of the loop, as fractions of its length
 	bool cropView = false;              // LOOP page shows the whole source file with crop handles
 	std::vector<size_t> selection;      // sorted slice indices
