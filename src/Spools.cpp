@@ -183,7 +183,7 @@ void Spools::load(const std::string& path, std::shared_ptr<SavedLoop> saved, int
 		}
 		if (l) {
 			if (fromEmbed) l->sourcePath = path;
-			std::string text = compactJson(loopToJson(*l));
+			std::string text = compactJson(loopToJson(*l, true));
 			// A fresh auto-slice is written out at once; anything else only once it is edited.
 			if (l->sliced == SliceSource::Auto && !saved) writeSidecar(st, path, text);
 			{
@@ -232,7 +232,7 @@ void Spools::writeSidecar(Slot& s, const std::string& audioPath, std::string tex
 	const FileStamp stamp = fileStamp(audioPath);
 	if (!stamp.ok) return;  // playing from the embedded copy: the original is gone
 	json_t* root = json_object();
-	json_object_set_new(root, "version", json_integer(1));
+	json_object_set_new(root, "version", json_integer(2));  // 2 adds the patterns
 	json_object_set_new(root, "size", json_integer(json_int_t(stamp.size)));
 	json_object_set_new(root, "mtime", json_integer(json_int_t(stamp.mtime)));
 	json_object_set_new(root, "loop", json_loads(text.c_str(), 0, nullptr));
@@ -255,7 +255,7 @@ void Spools::syncSidecar() {
 		}
 		if (!s.sidecarDue || now < s.sidecarDue) continue;
 		s.sidecarDue = 0;
-		std::string text = compactJson(loopToJson(*l));
+		std::string text = compactJson(loopToJson(*l, true));
 		{
 			std::lock_guard<std::mutex> lock(statusMutex);
 			if (text == s.sidecarText) continue;
@@ -273,7 +273,7 @@ std::shared_ptr<SavedLoop> readSidecar(const std::string& audioPath) {
 	std::shared_ptr<SavedLoop> saved;
 	const FileStamp stamp = fileStamp(audioPath);
 	auto num = [&](const char* k) { return json_integer_value(json_object_get(root, k)); };
-	if (num("version") == 1 && stamp.ok && uint64_t(num("size")) == stamp.size && num("mtime") == stamp.mtime)
+	if ((num("version") == 1 || num("version") == 2) && stamp.ok && uint64_t(num("size")) == stamp.size && num("mtime") == stamp.mtime)
 		saved = savedLoopFromJson(json_object_get(root, "loop"));
 	json_decref(root);
 	return saved && !saved->slices.empty() ? saved : nullptr;

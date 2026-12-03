@@ -48,7 +48,7 @@ struct Slot {
 	std::shared_ptr<const spools::Loop> loop() { return exchange.latest(); }
 };
 
-// A loop's slice map without its file path, as the patch and sidecar files store it. Patterns go only in the patch.
+// A loop's slice map without its file path, as the patch and sidecar files store it, with its patterns if asked.
 json_t* loopToJson(const spools::Loop& l, bool withPatterns = false);
 json_t* patternsToJson(const spools::PatternBank& bank);
 void patternsFromJson(json_t* j, spools::PatternBank& bank);

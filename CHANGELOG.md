@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.14.6
+
+- Sidecar files are now version 2 and carry the loop's patterns, so a file's chops follow it into other patches. Version 1 sidecars still load.
+
 ## 2.14.5
 
 - **Switching patterns and slots** (DESIGN §15.4). The **Pattern** knob queues a pattern for the playing slot; it starts at the pattern's end, or at once on RESET.
