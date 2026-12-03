@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.14.2
+
+- Step clock for patterns (DESIGN §15.3): 16 steps per bar by default (8, 12, 16, 24 or 32), scaled by MULT from ×1/8 to ×8, following CLOCK or the RATE tempo. RESET goes back to step 1, and END fires each time the pattern wraps. Changing MULT or the grid never jumps the step. It drives playback from 2.14.3.
+
 ## 2.14.1
 
 The start of the slice-pattern sequencer (DESIGN §15). Nothing changes on the panel yet.
