@@ -5,9 +5,9 @@ Spools is a loop player and slicer for VCV Rack 2, in the spirit of Reason's Dr.
 ## Quick start
 
 1. Right-click the module and choose **Load sample…**. Pick a WAV/AIFF/FLAC/MP3/Ogg file or a REX2 loop.
-2. REX and Acidized files keep their own slices and tempo. Plain audio is sliced with the **SLICE** selector: *Auto* cuts at the hits, *1/4* to *1/32* cut on a beat grid, and *Off* leaves the loop as one slice. Its tempo is estimated (shown with a `?`). The header's badge says where the slices came from: SIDECAR, REX, ACID or AUTO.
+2. REX and Acidized files keep their own slices and tempo. Plain audio is sliced as set in right-click → **Slicing → Slice on load**: *Auto* cuts at the hits, *1/4* to *1/32* cut on a beat grid, and *Off* leaves the loop as one slice. Its tempo is estimated (shown with a `?`). The header's badge says where the slices came from: SIDECAR, REX, ACID or AUTO.
 3. It plays at once: the loop runs through on its own pattern (see [Playing patterns](#playing-patterns)).
-4. Patch a clock into **CLOCK** and set its resolution in the menu (**Transport → Clock**). Without one, Spools plays at the loop's own tempo.
+4. Patch a clock into **CLOCK** and set its resolution in the menu (**Transport → Clock**). Without one, Spools plays at its internal tempo, which the first loaded loop sets. **RATE** scales either.
 
 ## Browsing a folder
 
@@ -25,9 +25,9 @@ While a clip is playing, a newly loaded loop waits for the end of the pattern. T
 
 ## Panel
 
-![Panel](images/s15-dark-edit.png)
+![Panel, dark](images/s16-dark-edit.png)
 
-The panel is 48 HP and follows Rack's light or dark panel setting. (The picture is the approved 40 HP mock; a new one comes with 2.18.)
+The panel is 48 HP and follows Rack's light or dark panel setting. (The pictures are 100%-scale previews drawn from the design, not Rack screenshots.)
 
 - **Display** across the top: the file row, the loop with its slices, and the slice parameters (DESIGN §15.2). It stays dark on both panel themes and takes its colours from one accent hue: right-click → **Display → Colour** offers the twelve hues of the colour wheel, red by default. The waveform is coloured by its spectrum: red where it is mostly bass (below 250 Hz), green for the mids and blue for the highs (above 4 kHz), mixed in proportion. **Display → Waveform → Per-slice palette** colours whole slices from four hues around the accent instead.
 - **Eight knob columns**, each knob above its jack: RATE over CLOCK, MULT over RESET, PATTERN over SLT/PAT, LENGTH over LEN CV, PITCH over V/OCT, OFFSET over OFS CV, RATCHET over RAT CV, and REPEAT over REP CV.
@@ -68,6 +68,8 @@ Below the strip, a step ruler and the **PATTERN** lane show the pattern being ed
 
 ### PLAY mode
 
+![PLAY mode](images/s16-dark-play.png)
+
 The **EDIT / PLAY** switch at the left of the tab row swaps the ruler and PATTERN lane for eight **slot pads** in two rows of four. Each pad shows its slot number, file name and the whole loop in miniature. The playing pad is outlined with ▶ and shows its playhead; a pad waiting for its launch point has a dashed outline and NEXT; an empty pad says *empty*. Click a pad to queue that slot (it starts at its pattern's **Start at** point, see below) and to open it for editing above; the edited slot is underlined. With an empty slot open, click the display to load a file into it.
 
 ## Playing patterns
@@ -97,6 +99,8 @@ Each pattern has its own options (DESIGN §16.3), set on the **OPTS** tab. The d
 - **Offsets** to PITCH (semitones, added), LENGTH (multiplied), OFFSET (added), MULT (steps, added) and RATE (octaves, added) apply while the pattern plays.
 
 ### The OPTS tab
+
+![The OPTS tab](images/s16-dark-opts.png)
 
 **OPTS**, after CV B in the tab row, swaps the LOOP and PATTERN lanes for the shown pattern's options (it switches the display to EDIT).
 
@@ -163,13 +167,13 @@ The filter, decay, level, start, length and run controls of 2.13 and earlier are
 
 ## Engine
 
-**Quality** (right-click → **Engine**): *Best* reads audio with 16-tap windowed-sinc interpolation, *Eco* with 8 taps. Both band-limit when a slice is pitched up. Sixteen voices use about 3–5 % of one core on a 2.1 GHz server CPU (see `docs/development.md`); a voice that has been silent for 0.1 s costs almost nothing.
+**Quality** (right-click → **Engine**): *Best* reads audio with 16-tap windowed-sinc interpolation, *Eco* with 8 taps. Both band-limit when a slice is pitched up. The four pattern voices use well under 2 % of one core on a 2.1 GHz server CPU (16 voices measured 3–5 %, see `docs/development.md`); a voice that has been silent for 0.1 s costs almost nothing.
 
 ## Saving
 
 The patch stores the slice map and per-slice settings, and they take precedence over a sidecar file. Patches from before 2.12 load with their slices and per-slice settings; settings for controls that no longer exist are dropped. With **Embed audio in patch** on (the default), the cropped loop (up to 5 minutes) is saved inside the patch too, so it opens on another machine without the original file.
 
-From 2.14 Spools has eight loop slots, each with its own file, slices, per-slice settings and eight patterns, and the patch stores all of them with each slot's audio embedded separately. Slots, patterns and their controls arrive over 2.14–2.16 (DESIGN §15); until then the panel shows and plays slot 1. Patches from 2.13 and earlier load into slot 1.
+From 2.14 Spools has eight loop slots, each with its own file, slices, per-slice settings and eight patterns, and the patch stores all of them with each slot's audio embedded separately. Patches from 2.13 and earlier load into slot 1. Each pattern's options and each clip's chance and ratchet are saved with it, in the patch and in the sidecar.
 
 ## Supported files
 

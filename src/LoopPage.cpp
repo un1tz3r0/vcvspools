@@ -917,11 +917,11 @@ struct LoopPage : Page {
 						ctx.fillRect(px, top, 1.3f, bottom - top, nvgRGB(0xff, 0xff, 0xff));
 					}
 			}
-			else ctx.text(r.pos.x + r.size.x / 2, r.pos.y + r.size.y / 2 + 8, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE, 11, kFaint, "empty");
+			else ctx.text(r.pos.x + r.size.x / 2, r.pos.y + r.size.y / 2 + 8, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE, 11, kDim, "empty");
 			std::string name = l ? system::getStem(l->sourcePath.empty() ? slot.path : l->sourcePath) : "";
 			nvgSave(vg);
 			nvgIntersectScissor(vg, r.pos.x, r.pos.y, r.size.x - (play || next ? 34 : 4), 14);
-			ctx.text(r.pos.x + 5, r.pos.y + 11, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, 11, l ? kText : kFaint, string::f("%d %s", i + 1, name.c_str()));
+			ctx.text(r.pos.x + 5, r.pos.y + 11, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, 11, l ? kText : kDim, string::f("%d %s", i + 1, name.c_str()));
 			nvgRestore(vg);
 			if (play || next) {
 				nvgBeginPath(vg);
@@ -1093,7 +1093,7 @@ struct LoopPage : Page {
 			}
 			const std::string s = tabLabel(p, t);
 			if (nvgTextBounds(vg, 0, 0, s.c_str(), nullptr, nullptr) + 4 < xb - xa)
-				ctx.text(cx, top + 12, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE, 11, v == def ? kFaint : kText, s);
+				ctx.text(cx, top + 12, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE, 11, v == def ? kDim : kText, s);
 		}
 		nvgRestore(vg);
 	}

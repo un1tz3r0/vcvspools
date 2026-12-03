@@ -103,5 +103,5 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
   - [x] 2.17.5 48 HP panel with the RATCHET and REPEAT columns
   - [x] 2.17.6 OPTS tab: settings, the step strip, and the pattern operations
 
-- [ ] **2.18 Docs and checks**
-  - [ ] 2.18.1 Manual, README and panel screenshots for §15–§16; legibility check at 100% zoom (DESIGN §8)
+- [x] **2.18 Docs and checks**
+  - [x] 2.18.1 Manual, README and panel screenshots for §15–§16; legibility check at 100% zoom (DESIGN §8)

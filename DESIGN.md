@@ -467,6 +467,13 @@ A seventh tab, **OPTS**, sits after CV B. The slice tabs narrow to fit beside th
 - **Step strip**: the pattern's steps with three rows, CHANCE, RATE and REPEAT, edited like the parameter strip.
 - **Operations**: COPY TO… (any pattern of any slot), CLEAR, REVERSE, ROTATE ◀ ▶ and SHUFFLE (shuffles which slices sit on the clip steps). Each is one undo step.
 
+Previews as built (2.18):
+
+![Edit mode, dark](docs/images/s16-dark-edit.png)
+![Edit mode, light](docs/images/s16-light-edit.png)
+![OPTS tab, dark](docs/images/s16-dark-opts.png)
+![OPTS tab, light](docs/images/s16-light-opts.png)
+
 ### 16.6 State
 
 Pattern options and the clips' chance, rate and repeat are stored in the patch and in sidecar version 3. Version 1 and 2 sidecars still load.
