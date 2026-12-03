@@ -393,6 +393,7 @@ void Spools::onReset(const ResetEvent& e) {
 	barBeats = 0;
 	tailMode = 0;
 	accent = 0;
+	waveColour = 0;
 	gridSteps = 16;
 	launchAt = 0;
 	slicing = {};
@@ -656,6 +657,7 @@ json_t* Spools::dataToJson() {
 	json_object_set_new(root, "barBeats", json_real(barBeats));
 	json_object_set_new(root, "tail", json_integer(tailMode));
 	json_object_set_new(root, "accent", json_integer(accent));
+	json_object_set_new(root, "waveColour", json_integer(waveColour));
 	json_object_set_new(root, "gridSteps", json_integer(gridSteps));
 	json_object_set_new(root, "launchAt", json_integer(launchAt));
 	json_object_set_new(root, "displayPage", json_integer(displayPage));
@@ -779,6 +781,7 @@ void Spools::dataFromJson(json_t* root) {
 	// Before 2.15 the tail mode was a panel selector.
 	json_t* tail = json_object_get(root, "tail");
 	tailMode = clamp(tail ? int(json_integer_value(tail)) : int(params[UNUSED_TAIL_PARAM].getValue()), 0, int(tailChoices().size()) - 1);
+	if (json_t* x = json_object_get(root, "waveColour")) waveColour = clamp(int(json_integer_value(x)), 0, 1);
 	if (json_t* x = json_object_get(root, "accent")) accent = clamp(int(json_integer_value(x)), 0, kAccents - 1);
 	if (json_t* x = json_object_get(root, "launchAt")) launchAt = clamp(int(json_integer_value(x)), 0, int(LaunchAt::Now));
 	if (json_t* x = json_object_get(root, "gridSteps")) gridSteps = clamp(int(json_integer_value(x)), 1, 64);

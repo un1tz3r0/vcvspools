@@ -60,6 +60,8 @@ std::vector<Setting> moduleSettings(Spools* m) {
 	std::vector<std::string> hues;
 	for (int i = 0; i < spools::kAccents; i++) hues.push_back(spools::accentName(i));
 	s.push_back({"Display", "Colour", hues, [=] { return size_t(m->accent.load()); }, [=](size_t i) { m->accent = int(i); }});
+	s.push_back({"Display", "Waveform", {"Spectral", "Per-slice palette"},
+		[=] { return size_t(m->waveColour.load()); }, [=](size_t i) { m->waveColour = int(i); }});
 
 	s.push_back({"Engine", "Quality", {"Best", "Eco"}, [=] { return size_t(m->eco.load()); }, [=](size_t i) { m->eco = i == 1; }});
 	s.push_back({"Engine", "Embed audio", {"Off", "On"}, [=] { return size_t(m->embedAudio.load()); }, [=](size_t i) { m->embedAudio = i == 1; }});

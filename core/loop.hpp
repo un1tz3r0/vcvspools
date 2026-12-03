@@ -48,14 +48,19 @@ struct Slice {
 	SliceParams p;
 };
 
-// Min/max pyramid for drawing. Level k summarizes buckets of (kBase << k) frames.
+// Min/max pyramid for drawing. Level k summarizes buckets of (kBase << k) frames. Alongside, the energy of
+// the mono sum in three bands (below 250 Hz, 250 Hz–4 kHz, above 4 kHz) colours the waveform (DESIGN §15.6).
 struct WaveformMips {
 	static constexpr size_t kBase = 16;
+	static constexpr float kLowHz = 250, kHighHz = 4000;
 	struct Peak { float lo = 0, hi = 0; };
+	struct Bands { float low = 0, mid = 0, high = 0; };
 	std::vector<std::vector<Peak>> levels[2];
+	std::vector<std::vector<Bands>> bands;
 
 	void build(const Audio& a);
 	Peak peak(int channel, size_t from, size_t to, const Audio& a) const;  // over [from, to)
+	Bands energy(size_t from, size_t to) const;  // summed over the buckets that cover [from, to)
 };
 
 struct CropSpec {

@@ -75,4 +75,18 @@ inline DisplayTheme displayTheme(float h) {
 	return t;
 }
 
+// A waveform column's colour from its band energies: red for low, green for mid, blue for high, mixed by
+// amplitude. Mid and high are weighted up, as they carry far less energy in typical material.
+inline Rgb spectralColour(float low, float mid, float high) {
+	const float l = std::sqrt(low), m = 1.6f * std::sqrt(mid), h = 3.f * std::sqrt(high), top = std::max({l, m, h, 1e-12f});
+	auto lift = [&](float x) { return 0.22f + 0.78f * x / top; };  // never darker than a dim grey on the display
+	return {lift(l), lift(m), lift(h)};
+}
+
+// The per-slice palette: four hues around the accent, alternating so neighbours differ.
+inline Rgb slicePalette(float accentDeg, size_t slice) {
+	static const float offset[4] = {0, 40, -40, 180};
+	return hsl(accentDeg + offset[slice % 4], 75, 66);
+}
+
 }

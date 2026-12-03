@@ -46,3 +46,14 @@ TEST_CASE("every accent gives a legible dark display") {
 	CHECK(red.r == doctest::Approx(1));
 	CHECK(red.g == doctest::Approx(0));
 }
+
+TEST_CASE("spectral colours lean to the loudest band; the palette alternates") {
+	const Rgb low = spectralColour(1, 0.001f, 0), mid = spectralColour(0.01f, 1, 0.001f), high = spectralColour(0, 0.01f, 1);
+	CHECK(low.r > low.g);
+	CHECK(low.r > low.b);
+	CHECK(mid.g > mid.r);
+	CHECK(high.b > high.g);
+	CHECK(spectralColour(0, 0, 0).r >= 0.2f);
+	CHECK(slicePalette(355, 0).g != slicePalette(355, 1).g);
+	CHECK(slicePalette(355, 4).r == slicePalette(355, 0).r);
+}

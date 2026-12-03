@@ -2,6 +2,12 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.16.2
+
+- **Spectral waveform** (DESIGN §15.6): each column of the waveform mixes red, green and blue by its energy below 250 Hz, between 250 Hz and 4 kHz, and above 4 kHz. The bands are computed once per crop on the worker, alongside the peaks.
+- **Display → Waveform → Per-slice palette** colours whole slices from four hues around the accent instead.
+- The playing slice glows; slices outside the region are dimmed.
+
 ## 2.16.1
 
 - **Display colour**: the display's palette now comes from one accent hue. Right-click → **Display → Colour** picks one of the twelve colour-wheel hues; red is the default. The display stays dark on both panel themes, and every hue keeps its text above 7:1 contrast. The PAT → INDEX line on the panel follows the accent.

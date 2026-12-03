@@ -457,7 +457,6 @@ struct LoopPage : Page {
 			const int s = module->playingSlice[c];
 			if (s >= 0 && size_t(s) < n && module->playheads[c] >= 0.f) playing[size_t(s)] = true;
 		}
-		auto colour = [&](size_t i) { return playing[i] ? kAccent : inRegion(i) ? kWave : kWaveDim; };
 
 		// Beat and bar grid at the loop's own tempo.
 		const double framesPerBeat = a.sampleRate * 60.0 / loop->bpm;
@@ -466,42 +465,30 @@ struct LoopPage : Page {
 			for (int b = 1; b * framesPerBeat < a.frames; b++)
 				ctx.fillRect(std::round(frameX(b * framesPerBeat)), top, 1, bottom - top, nvgRGBA(0xff, 0xff, 0xff, b % beatsPerBar ? 0x0c : 0x20));
 
-		// Waveform per slice: a faint fill, and its upper and lower edges as glowing lines.
-		struct Column { float x, hi, lo; };
-		std::vector<Column> cols;
+		// Waveform columns, coloured by their spectrum or by slice (DESIGN §15.6). Slices outside the region dim;
+		// a playing slice is drawn at full strength with a soft glow.
+		const bool spectral = module->waveColour == 0;
+		const float hue = spools::accentHue(module->accent);
 		size_t si = 0;
-		auto flush = [&](size_t slice) {
-			if (cols.empty()) return;
-			const NVGcolor c = colour(slice);
-			nvgBeginPath(vg);
-			nvgMoveTo(vg, cols[0].x, cols[0].hi);
-			for (auto& k : cols) nvgLineTo(vg, k.x, k.hi);
-			for (size_t j = cols.size(); j-- > 0;) nvgLineTo(vg, cols[j].x, cols[j].lo);
-			nvgClosePath(vg);
-			nvgFillColor(vg, withAlpha(c, 0.22f));
-			nvgFill(vg);
-			for (bool upper : {true, false}) {
-				nvgBeginPath(vg);
-				nvgMoveTo(vg, cols[0].x, upper ? cols[0].hi : cols[0].lo);
-				for (auto& k : cols) nvgLineTo(vg, k.x, upper ? k.hi : k.lo);
-				glowStroke(vg, c, 1.f);
-			}
-			cols.clear();
-		};
 		for (float x = x0; x < x1; x += 1.f) {
 			size_t f0 = size_t(g.frame(x)), f1 = std::max(f0 + 1, size_t(g.frame(x + 1)));
-			size_t s = si;
-			while (s + 1 < n && loop->slices[s + 1].start <= f0) s++;
-			if (s != si) { flush(si); si = s; }
+			while (si + 1 < n && loop->slices[si + 1].start <= f0) si++;
 			float lo = 0, hi = 0;
 			for (int c = 0; c < a.channels; c++) {
 				auto pk = loop->mips->peak(c, f0, f1, a);
 				lo = std::min(lo, pk.lo);
 				hi = std::max(hi, pk.hi);
 			}
-			cols.push_back({x + 0.5f, mid - clamp(hi, -1.f, 1.f) * amp, mid - clamp(lo, -1.f, 1.f) * amp});
+			spools::Rgb rgb = spools::slicePalette(hue, si);
+			if (spectral) {
+				const auto e = loop->mips->energy(f0, f1);
+				rgb = spools::spectralColour(e.low, e.mid, e.high);
+			}
+			const float yt = mid - clamp(hi, -1.f, 1.f) * amp, yb = mid - clamp(lo, -1.f, 1.f) * amp;
+			const float alpha = playing[si] ? 1.f : inRegion(si) ? 0.85f : 0.3f;
+			if (playing[si]) ctx.fillRect(x - 1, yt - 1, 3, yb - yt + 2, nvg(rgb, 0.25f));
+			ctx.fillRect(x, yt, 1, std::max(1.f, yb - yt), nvg(rgb, alpha));
 		}
-		flush(si);
 
 		// Slice boundaries, and slice numbers under the waveform.
 		for (size_t i = 0; i < n; i++) {

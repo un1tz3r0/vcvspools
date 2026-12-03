@@ -63,6 +63,23 @@ TEST_CASE("waveform mips agree with brute force") {
 	}
 }
 
+TEST_CASE("band energy follows a tone's frequency") {
+	for (float hz : {60.f, 1000.f, 9000.f}) {
+		auto a = std::make_shared<Audio>();
+		a->sampleRate = 48000;
+		a->channels = 1;
+		a->frames = 48000;
+		for (size_t i = 0; i < a->frames; i++) a->data[0].push_back(std::sin(6.2831853f * hz * float(i) / 48000));
+		WaveformMips m;
+		m.build(*a);
+		const auto e = m.energy(4800, 48000);
+		const float top = std::max({e.low, e.mid, e.high});
+		CHECK(top == (hz < 250 ? e.low : hz < 4000 ? e.mid : e.high));
+		const auto part = m.energy(4800, 4900);
+		CHECK(part.low + part.mid + part.high > 0);
+	}
+}
+
 TEST_CASE("loadLoop: plain, Acidized and REX files") {
 	std::string err;
 	auto plain = loadLoop(fixture("tone_pcm16.wav"), &err);
