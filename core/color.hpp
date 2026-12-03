@@ -71,7 +71,7 @@ inline DisplayTheme displayTheme(float h) {
 		hsl(h, 16, 46), hsl(h, 28, 19), hsl(h, 72, 44), {1, 1, 1}, {}, hsl(h, 80, 66)};
 	if (contrast(t.onInk, t.on) < contrast(t.bg, t.on)) t.onInk = t.bg;  // yellows and greens take dark text
 	float l = 62;  // lift the second accent until it reads on the background (blue-violets are dark)
-	do t.alt = hsl(h + 30, 85, l); while (contrast(t.alt, t.bg) < 4.5f && (l += 2) < 90);
+	do t.alt = hsl(h + 30, 85, l); while (contrast(t.alt, t.bg) < 7.f && (l += 2) < 90);
 	return t;
 }
 

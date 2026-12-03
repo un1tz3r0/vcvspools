@@ -1,22 +1,26 @@
 # Spools
 
-Spools is a VCV Rack 2 loop player and slicer for big drum-loop collections.
+Spools is a VCV Rack 2 slice-pattern sequencer for big drum-loop collections.
 It is in development; [CHANGELOG.md](CHANGELOG.md) lists what each release
 adds. Licensed GPL-3.0-or-later.
 
-![Spools panel, dark theme](docs/images/v3-dark.png)
+![Spools panel, dark theme](docs/images/s16-dark-edit.png)
 
-A loop player in the spirit of Reason's Dr. Octo Rex: load a loop, it is
-sliced, and it plays in time with your clock.
+Load a loop and it is sliced; arrange the slices on a step grid and it plays
+them in time with your clock, in the spirit of Reason's Dr. Octo Rex.
 
 - Loads REX2 (unofficial decoder), Acidized WAV, AIFF, FLAC, MP3 and Ogg, and
-  slices plain audio on its hits or a beat grid, with tempo estimation.
-- Plays slices on your clock: gates and V/OCT pick phrases in note mode, or the
-  loop runs continuously in loop mode with RUN/RESET.
-- Polyphonic, up to 16 voices, each with a filter and a decay, and per-slice
-  pitch, decay, level, cutoff and resonance edited by selecting slices.
-- Tail modes fit each slice to its time: Ring, Cut, Loop (searched,
-  pitch-period loops) and granular Stretch at the original pitch.
+  slices plain audio on its hits or a beat grid, with tempo estimation. Slice
+  maps follow the file in a sidecar.
+- Eight slots, each with a loop and eight patterns of up to 64 steps. Switch
+  patterns and slots from the panel, the display's pads or one 1 V/oct CV,
+  quantized per pattern, restarting or carrying on from where the last left off.
+- Per-pattern grid (1 bar to 1/64), step loops, end actions with chance, and
+  offsets to the panel values; per-step chance and ratchets with knobs and CV.
+- Edit on the display: split, merge and mute slices, set per-slice pitch, loop
+  points, level, decay and two CV outputs, and drag clips into the pattern.
+- Tails ring, cut, loop (searched, pitch-period loops) or stretch granularly at
+  the original pitch; RATE scales the clock or internal tempo, PITCH is separate.
 
 The [manual](docs/manual.md) covers all of it.
 [DESIGN.md](DESIGN.md) is the plan, [TODO.md](TODO.md) tracks progress, and

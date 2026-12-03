@@ -38,9 +38,9 @@ TEST_CASE("every accent gives a legible dark display") {
 		const DisplayTheme t = displayTheme(accentHue(i));
 		CHECK(luminance(t.bg) < 0.02f);
 		CHECK(contrast(t.ink, t.bg) > 7);
-		CHECK(contrast(t.dim, t.bg) > 4.5f);
+		CHECK(contrast(t.dim, t.bg) >= 7.f);
 		CHECK(contrast(t.onInk, t.on) > 3);
-		CHECK(contrast(t.alt, t.bg) > 4.5f);
+		CHECK(contrast(t.alt, t.bg) >= 7.f);
 	}
 	const Rgb red = hsl(0, 100, 50);
 	CHECK(red.r == doctest::Approx(1));

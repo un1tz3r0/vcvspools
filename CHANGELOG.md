@@ -2,6 +2,11 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.18.1
+
+- Manual, README and DESIGN brought up to date for the slice-pattern sequencer, with new 48 HP previews (EDIT, PLAY and OPTS, dark and light).
+- Legibility pass (DESIGN §8): all display text is 11 px or larger; the second accent is lifted to at least 7:1 contrast on the screen for every hue, and the faint text (empty pads, unchanged strip values) is drawn in the dim colour (8:1) instead.
+
 ## 2.17.6
 
 - **OPTS tab** (DESIGN §16.5): the shown pattern's options in four columns (drag, scroll, click for a list, double-click to reset), the operations COPY TO, CLEAR, REVERSE, ROTATE ◀ ▶ and SHUFFLE, and a step strip for each clip's CHANCE, ratchet RATE and REPEAT. Each change is one undo step.
