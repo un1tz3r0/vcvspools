@@ -244,7 +244,7 @@ By default the cropped audio is also written to the module's patch storage direc
 
 ## 14. Redesign (2.12 onward)
 
-Status: draft for sign-off. Where this section and §1–§11 disagree, this section wins.
+Status: implemented in 2.12–2.13, superseded by §15. §14.3–14.4 (load order, sidecars) still apply.
 
 Spools has grown more knobs and pages than anyone uses. The redesign brings it back toward Reason's Dr. Octo Rex: load a loop, it is sliced, it plays, and the few things you change while playing are on the panel. Rarely used settings stay in the right-click menu, and some features go entirely.
 
@@ -304,3 +304,107 @@ It is written after auto-slicing and after every slice edit. Writes are debounce
 Clock PPQN, quality, embed audio, onset sensitivity, crop, loop tempo tools, slice evenly, export, retrigger, and *Write sidecar files*.
 
 Patches from 2.11 and earlier load with their slices and per-slice settings. Settings for removed controls are dropped.
+
+## 15. Slice-pattern sequencer (2.14 onward)
+
+Status: draft for sign-off. Where this section and §1–§14 disagree, this section wins.
+
+Spools becomes a slice-pattern sequencer with eight loop slots. Each loop is sliced on load. You rearrange its slices by dragging them onto a step grid, keep eight such patterns per loop, and switch loops from pads. The look follows the Concrète reference: a large display with lanes and a tab row, white knobs over their CV jacks, and outputs in a black box. Red is the default accent to set it apart from the reference.
+
+![Edit mode, dark](docs/images/s15-dark-edit.png)
+![Edit mode, light](docs/images/s15-light-edit.png)
+![Play mode, dark](docs/images/s15-dark-play.png)
+![Play mode, light](docs/images/s15-light-play.png)
+![Blue accent option](docs/images/s15-dark-edit-blue-option.png)
+
+The mockups are rendered from `mock.html` in the project's `spools-redesign-v3/` folder, at 600 × 380 px (100% zoom) and 2×.
+
+### 15.1 Panel (40 HP, fixed width)
+
+NanoVG-drawn. The title SPOOLS is top left, `un1tz3r0` top right, with screws in the corners. Panel labels use Inter SemiBold at 11 px or more, and display text a monospace face at 11 px or more. Light and dark follow Rack's panel theme.
+
+| Control | Type | Range, default | CV jack below it |
+|---|---|---|---|
+| RATE | knob | 40–300 BPM, default the loop's tempo. Ignored while CLOCK is patched. | CLOCK (PPQN in the menu, default 4) |
+| MULT | stepped knob | ×1/8, ×1/4, ×1/2, ×1, ×2, ×4, ×8; default ×1. Applies to RATE and to CLOCK. | RESET |
+| PATTERN | stepped knob | 1–8 | PAT CV, 1 V per pattern, added to the knob |
+| LENGTH | knob | 0.25–4.0, default 1.0. Multiplies each step's own length. | LEN CV, 1 V = 1.0 |
+| PITCH | knob | ±24 semitones | V/OCT |
+| LOOP | knob | Slides every slice's tail loop window by ±100% of its size | LOOP CV, 1 V = 20% |
+
+Beside the knob columns are INDEX above and GATE below. To their right is the black output box: PAT, TRIG, CV A and CV B on top, and L, R, SLICE and END below. A dotted line on the panel runs from PAT to INDEX to show the normal.
+
+| Jack | Signal | Unpatched |
+|---|---|---|
+| GATE in | gate or trigger. A rising edge launches. | normalled to the sequencer's step trigger |
+| INDEX in | 1 V/oct, one semitone per slice, C4 = slice 1, wraps both ways | normalled to PAT out |
+| PAT out | the sequencer's index, same scale. It changes only on steps that hold a clip. | — |
+| TRIG out | 1 ms trigger at every slice start, from any voice | — |
+| SLICE out | index of the slice actually playing (after the INDEX chain), same scale | — |
+| CV A, CV B out | the playing slice's per-slice values, ±10 V, holding between slices | — |
+| END out | trigger at the end of the pattern | — |
+| L, R out | audio, ±5 V. A mono file goes to both. | — |
+
+### 15.2 Display
+
+The display keeps its backlight polarity in step with the panel: dark background and bright ink on the dark panel, light background and dark ink on the light panel. Colours come from one accent hue. The context menu offers the twelve hues of the colour wheel (red, red-orange, orange, yellow-orange, yellow, yellow-green, green, blue-green, blue, blue-violet, violet, red-violet), with red as the default.
+
+From top to bottom:
+
+1. **File row**: ◀ ▶ (previous and next file, §15.5), the file name with ▾ (a popup listing the folder's loadable files, current one marked), LOAD (the file chooser), the folder and position (`breaks/jungle 3/42`), then the slot number, loop BPM and MULT.
+2. **Tab row**: an EDIT/PLAY toggle, then the per-slice tabs PITCH, LOOP, LEVEL, DECAY, CV A and CV B, then `PAT` and the eight pattern buttons. The current pattern is filled; patterns with content are outlined.
+3. **LOOP lane**: the whole loop in slice bands, numbered, with the waveform coloured (§15.6). The selected slice is outlined with drag handles on its edges and shows its loop points as a bracket. A muted slice is hatched with an M. The playhead is drawn on top.
+4. **Parameter strip**: the active tab's value for each slice, as a number and a small bar.
+5. **EDIT mode**: a step ruler and the PATTERN lane. Each clip shows the loop from its slice onward up to the next clip, labelled `S7` (and `×1.5` when its length is not 1). A tail past the next clip is drawn as an accent-coloured hatch.
+5. **PLAY mode**: the ruler and the PATTERN lane give way to eight slot pads in two rows of four. Each pad shows the slot number, file name and a mini waveform. The playing pad is outlined and marked ▶, with its playhead. A queued pad has a dashed outline and NEXT. An empty pad says *empty*.
+
+Mouse:
+
+- LOOP lane: click selects, Shift/Ctrl-click extends, dragging an edge moves it, double-click splits at the pointer, Ctrl-double-click on an edge merges the slices on either side, M or the slice's context menu toggles mute, and dragging the bracket handles sets loop points. Scroll zooms. Every edit is one undo step.
+- Parameter strip: vertical drag edits. With several slices selected they all move together. Double-click resets.
+- PATTERN lane: drag a slice from the LOOP lane and drop it on a step to place a clip there. Drag a clip to move it, drag it off the lane to delete it, and drag vertically on a clip to set its length. Step 1 can't be left empty: deleting its clip puts slice 1 back.
+- Pads: a click queues that slot (§15.4) and makes it the slot being edited.
+
+### 15.3 Patterns and playback
+
+- **Grid**: 16 steps per bar by default; the menu offers 8, 12, 16, 24 and 32. A pattern is 1–64 steps long (default 16), set in the menu or by dragging the end marker on the ruler. The lane scrolls when a pattern is longer than 32 steps.
+- **Clip**: a step, a slice and a length (default 1.0). A clip plays the loop from its slice's start and carries on through later slices until the next clip starts, so the default pattern (slice 1 on step 1) plays the loop straight through.
+- **Launch**: on a rising GATE, INDEX is sampled and that slice starts. With both unpatched, the sequencer drives GATE and INDEX, so a pattern plays its clips. Patching INDEX alone lets an outside chain (a quantizer, a sample and hold, a random source) change which slice each step plays. A held gate keeps playing on through the loop.
+- **Length and tails**: a clip's length is its own value times LENGTH (plus LEN CV). At 1.0 it plays until the next clip. Above 1.0 it keeps sounding past the next clip: its tail loops between its slice's loop points with a short crossfade, on top of the next clip, which plays normally. Below 1.0 it stops early, with the usual declick.
+- **Voices**: 4, each with its own slice player. A new clip takes a free voice, or else steals the oldest tail. Only one voice is ever playing a clip's main body; the others are tails.
+- **Pitch**: PITCH + V/OCT + the slice's own pitch, independent of tempo, using the existing sinc resampler.
+- **Mute**: a muted slice is silent wherever it plays. TRIG and SLICE still fire.
+- **Tempo**: one step lasts 1/16 bar at the effective tempo (RATE or CLOCK, times MULT). Slices aren't stretched; they start on time and are cut or overlap by their lengths.
+- **Switching**: a new pattern (buttons, the PATTERN knob, PAT CV) starts when the current one ends. RESET restarts the current pattern at step 1 and applies a pending switch at once.
+
+### 15.4 Slots
+
+Eight slots. Each holds a file, its slices and per-slice settings, its eight patterns, and its own BPM. The file row, tabs, LOOP lane and PATTERN lane always show the slot being edited.
+
+- A pad click queues its slot. It starts at the next launch point, set in the menu: *Pattern end* (default), *Bar*, *Beat* or *Immediately*. The playing slot keeps going until then.
+- ◀ ▶, the file popup and LOAD load into the slot being edited. While that slot is playing, the new file swaps in at the next launch point, as in 2.13.
+- *Clear slot* in the context menu empties the slot being edited and stops it if it is playing. An empty slot plays silence and still runs its clock, so END and the pattern timing keep going.
+- Patches from 2.13 and earlier load into slot 1, with a single default pattern.
+
+### 15.5 File browsing
+
+- ◀ and ▶ load the previous or next loadable file in the current file's folder, in natural, case-insensitive order (`amen_2` before `amen_10`).
+- *At the end of a folder* (menu): *Wrap* (default), *Stop*, or *Walk the tree*. *Walk the tree* moves through the whole tree in depth-first order, with files and subfolders sorted together. ▶ from a folder's last file goes on to the next file found after that folder. ◀ from the first file goes back to the last file found before it, climbing as many levels as needed. Folders with no loadable files are skipped.
+- The walk never climbs above the *browse root*. *Set browse root to this folder* in the menu sets it; by default it is the user's home folder. At the root's first or last file, ◀ or ▶ wraps.
+- The ▾ popup lists the current folder's loadable files. It is read on the worker thread when the popup opens and when a file loads. Large trees are walked lazily, one folder at a time, never on the audio thread.
+
+### 15.6 Waveform colour
+
+The worker computes a 3-band spectrum (below 250 Hz, 250 Hz–4 kHz, above 4 kHz) for each waveform mip bin, alongside the existing peaks. Each column's colour mixes red (low), green (mid) and blue (high) by band energy, as in Traktor's waveform. On the light display the colours are darkened for contrast. The menu offers a second scheme, *Per-slice palette*, which colours whole slices from four alternating accent-related hues.
+
+### 15.7 Context menu
+
+Clock PPQN, grid divisions, pattern length, launch point, end-of-folder mode, browse root, accent colour, waveform colour, auto-slice sensitivity, crop and tempo tools, quality, embed audio, *Write sidecar files*, export, and *Clear slot*.
+
+### 15.8 State
+
+The patch stores all eight slots: file path or embedded audio (the 5 min cap applies to each slot), slices and per-slice values (pitch, loop points, level, decay, CV A, CV B, mute), the eight patterns, the current pattern, the slot being edited and the one playing, and the menu settings. The sidecar format gets a version 2 that also holds the patterns, so a file's chops follow it into other patches.
+
+### 15.9 Removed
+
+The §14 selectors (MODE, TAIL, DIR, SLICE, FILTER), the filter, the START, DECAY, CUTOFF, RES and LEVEL knobs, the RUN input, and the EOC output. Slice level and decay live on as per-slice tabs. Auto-slicing settings and tail behaviour move to the menu. Note mode (V/oct with a phrase length) is replaced by GATE + INDEX.
