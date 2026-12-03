@@ -57,6 +57,9 @@ std::vector<Setting> moduleSettings(Spools* m) {
 	for (int b : {2, 3, 4, 5, 6, 7, 8, 12, 16}) { bars.push_back(string::f("%d beats", b)); beats.push_back(float(b)); }
 	s.push_back(choice<float>("Transport", "Bar length", bars, beats, [=] { return m->barBeats.load(); }, [=](float v) { m->barBeats = v; }));
 
+	s.push_back({"Browsing", "At the end of a folder", {"Wrap", "Stop", "Walk the tree"},
+		[=] { return size_t(m->folderEnd.load()); }, [=](size_t i) { m->folderEnd = int(i); }});
+
 	std::vector<std::string> hues;
 	for (int i = 0; i < spools::kAccents; i++) hues.push_back(spools::accentName(i));
 	s.push_back({"Display", "Colour", hues, [=] { return size_t(m->accent.load()); }, [=](size_t i) { m->accent = int(i); }});
@@ -70,11 +73,17 @@ std::vector<Setting> moduleSettings(Spools* m) {
 }
 
 void appendSettingsMenus(ui::Menu* menu, Spools* m) {
-	for (const char* group : {"Playback", "Slicing", "Transport", "Display", "Engine"}) {
+	for (const char* group : {"Playback", "Slicing", "Transport", "Browsing", "Display", "Engine"}) {
 		menu->addChild(createSubmenuItem(group, "", [=](ui::Menu* sub) {
 			for (auto& s : moduleSettings(m))
 				if (std::string(s.group) == group) sub->addChild(createIndexSubmenuItem(s.name, s.options, s.get, s.set));
 			if (std::string(group) == "Slicing") sub->addChild(createMenuItem("Re-slice now", "", [=] { m->reslice(); }));
+			if (std::string(group) == "Browsing") {
+				const std::string path = m->edit().path;
+				sub->addChild(createMenuLabel("Root: " + m->browseRootOrHome()));
+				sub->addChild(createMenuItem("Set browse root to this folder", "", [=] { m->browseRoot = system::getDirectory(path); }, path.empty()));
+				sub->addChild(createMenuItem("Reset browse root to home", "", [=] { m->browseRoot.clear(); }, m->browseRoot.empty()));
+			}
 		}));
 	}
 }

@@ -2,6 +2,11 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.16.3
+
+- **File row** (DESIGN §15.5): a **LOAD** button beside the file name, and the folder (relative to the browse root) with the file's place in it. Clicking an empty display opens the file chooser too.
+- **Browsing → At the end of a folder**: *Wrap* (default), *Stop* or *Walk the tree*, which steps depth-first through the tree under the **browse root** (home by default; **Set browse root to this folder** in the same menu), skipping folders with no loops. The search runs on the worker thread, one folder at a time.
+
 ## 2.16.2
 
 - **Spectral waveform** (DESIGN §15.6): each column of the waveform mixes red, green and blue by its energy below 250 Hz, between 250 Hz and 4 kHz, and above 4 kHz. The bands are computed once per crop on the worker, alongside the peaks.

@@ -1,5 +1,6 @@
 #include "Spools.hpp"
 #include <cmath>
+#include <cstdlib>
 #include "core/color.hpp"
 #include "core/file.hpp"
 #include "core/library.hpp"
@@ -186,10 +187,40 @@ int Spools::folderIndex() {
 	return it == folderLoops.end() ? -1 : int(it - folderLoops.begin());
 }
 
+std::string Spools::browseRootOrHome() const {
+	if (!browseRoot.empty()) return browseRoot;
+	const char* home = std::getenv("HOME");
+	if (!home || !*home) home = std::getenv("USERPROFILE");
+	return home ? home : "";
+}
+
 void Spools::browse(int delta) {
-	refreshFolder(true);
-	const int i = stepIndex(folderIndex(), int(folderLoops.size()), delta);
-	if (i >= 0) load(system::join(folderDir, folderLoops[i]));
+	const std::string path = edit().path;
+	if (path.empty()) return;
+	const FolderEnd mode = FolderEnd(folderEnd.load());
+	const std::string root = browseRootOrHome();
+	worker->post([this, path, delta, mode, root] {
+		DirLister list = [](const std::string& dir) {
+			std::vector<DirEntry> out;
+			try {
+				for (auto& e : system::getEntries(dir)) out.push_back({system::getFilename(e), system::isDirectory(e)});
+			}
+			catch (...) {}
+			return out;
+		};
+		std::string next = stepFile(path, delta, mode, root, list);
+		std::lock_guard<std::mutex> lock(browseMutex);
+		browseTarget = std::move(next);
+	});
+}
+
+void Spools::takeBrowse() {
+	std::string target;
+	{
+		std::lock_guard<std::mutex> lock(browseMutex);
+		target.swap(browseTarget);
+	}
+	if (!target.empty() && target != edit().path) load(target);
 }
 
 void Spools::writeSidecar(Slot& s, const std::string& audioPath, std::string text) {
@@ -657,6 +688,8 @@ json_t* Spools::dataToJson() {
 	json_object_set_new(root, "barBeats", json_real(barBeats));
 	json_object_set_new(root, "tail", json_integer(tailMode));
 	json_object_set_new(root, "accent", json_integer(accent));
+	json_object_set_new(root, "folderEnd", json_integer(folderEnd));
+	if (!browseRoot.empty()) json_object_set_new(root, "browseRoot", json_string(browseRoot.c_str()));
 	json_object_set_new(root, "waveColour", json_integer(waveColour));
 	json_object_set_new(root, "gridSteps", json_integer(gridSteps));
 	json_object_set_new(root, "launchAt", json_integer(launchAt));
@@ -782,6 +815,8 @@ void Spools::dataFromJson(json_t* root) {
 	json_t* tail = json_object_get(root, "tail");
 	tailMode = clamp(tail ? int(json_integer_value(tail)) : int(params[UNUSED_TAIL_PARAM].getValue()), 0, int(tailChoices().size()) - 1);
 	if (json_t* x = json_object_get(root, "waveColour")) waveColour = clamp(int(json_integer_value(x)), 0, 1);
+	if (json_t* x = json_object_get(root, "folderEnd")) folderEnd = clamp(int(json_integer_value(x)), 0, int(FolderEnd::Walk));
+	if (json_t* x = json_object_get(root, "browseRoot")) browseRoot = json_string_value(x) ? json_string_value(x) : "";
 	if (json_t* x = json_object_get(root, "accent")) accent = clamp(int(json_integer_value(x)), 0, kAccents - 1);
 	if (json_t* x = json_object_get(root, "launchAt")) launchAt = clamp(int(json_integer_value(x)), 0, int(LaunchAt::Now));
 	if (json_t* x = json_object_get(root, "gridSteps")) gridSteps = clamp(int(json_integer_value(x)), 1, 64);

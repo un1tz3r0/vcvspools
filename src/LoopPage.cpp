@@ -1,8 +1,9 @@
 #include <cmath>
 #include "Layout.hpp"
-#include "Page.hpp"
+#include "Display.hpp"
 #include "core/color.hpp"
 #include "core/edit.hpp"
+#include "core/library.hpp"
 
 using namespace spools;
 using namespace theme;
@@ -40,6 +41,7 @@ struct LoopPage : Page {
 	std::shared_ptr<const Loop> dragBase, dragResult;
 	float scrollAnchor = 0;
 	float nameRight = 0;  // right edge of the file name and its dropdown arrow, as last drawn
+	math::Rect loadButton;  // as last drawn; empty when there was no room
 
 	// Crop view: the whole source file, the crop as a bright window with handles. Edits preview here and
 	// apply (re-slicing plain audio) when the mouse is released.
@@ -200,6 +202,10 @@ struct LoopPage : Page {
 
 	bool onButton(const DisplayContext& ctx, Vec pos, const widget::Widget::ButtonEvent& e) override {
 		Spools* m = ctx.module;
+		if (m && !ctx.loop && e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT && !m->edit().loading) {
+			chooseFile(m);
+			return true;
+		}
 		if (!m || !ctx.loop || e.action != GLFW_PRESS) return false;
 		const Loop& l = *ctx.loop;
 		Geometry g(ctx, l);
@@ -210,6 +216,7 @@ struct LoopPage : Page {
 			else if (spinButton(0).contains(pos)) m->browse(-1);
 			else if (spinButton(1).contains(pos)) m->browse(1);
 			else if (pos.x >= kNameX && pos.x < nameRight && !m->cropView) openFolderMenu(m);
+			else if (loadButton.contains(pos) && !m->cropView) chooseFile(m);
 			else m->selected().clear();
 			return true;
 		}
@@ -388,8 +395,6 @@ struct LoopPage : Page {
 		const char* badge = loop.sliced == SliceSource::File ? (loop.origin == Origin::Rex ? "REX" : "ACID") : badges[int(loop.sliced)];
 		if (badge) item(badge, kReadout, kDim);
 		if (module->edit().sidecarReadOnly) item("RO", kReadout, kAccent);
-		const int at = module->folderIndex();
-		if (at >= 0) item(string::f("%d/%zu", at + 1, module->folderLoops.size()), kReadout, kDim);
 
 		for (int i = 0; i < 2; i++) {
 			const math::Rect b = spinButton(i);
@@ -418,7 +423,25 @@ struct LoopPage : Page {
 		ctx.text(kNameX, hy, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, kTitle, err.empty() ? kText : kAccent, left);
 		nvgRestore(vg);
 		nameRight = end + 14;
-		if (!on) triangle(vg, end + 7, hy - 5, 4, 0, kDim);
+		if (on) return;
+		triangle(vg, end + 7, hy - 5, 4, 0, kDim);
+
+		// LOAD, then the folder (relative to the browse root) and the file's place in it.
+		loadButton = math::Rect(Vec(nameRight + 4, 4), Vec(40, 16));
+		if (loadButton.pos.x + loadButton.size.x > clip) { loadButton = {}; return; }
+		nvgBeginPath(vg);
+		nvgRoundedRect(vg, loadButton.pos.x + 0.5f, loadButton.pos.y + 0.5f, loadButton.size.x - 1, loadButton.size.y - 1, 3);
+		nvgFillColor(vg, kTab);
+		nvgFill(vg);
+		ctx.text(loadButton.pos.x + loadButton.size.x / 2, hy - 1, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE, kBody, kText, "LOAD");
+		const float fx = loadButton.pos.x + loadButton.size.x + 8;
+		std::string where = folderLabel(module->edit().path, module->browseRootOrHome());
+		const int at = module->folderIndex();
+		if (at >= 0) where += string::f("  %d/%zu", at + 1, module->folderLoops.size());
+		nvgSave(vg);
+		nvgIntersectScissor(vg, fx, 0, std::max(0.f, clip + 16 - fx), kHeader);
+		ctx.text(fx, hy, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, kReadout, kDim, where);
+		nvgRestore(vg);
 	}
 
 	void draw(const DisplayContext& ctx) override {
@@ -428,7 +451,7 @@ struct LoopPage : Page {
 		const auto& loop = ctx.loop;
 		drawFrame(ctx);
 		if (!loop) {
-			std::string msg = !module ? "SPOOLS" : module->edit().loading ? "LOADING..." : "RIGHT-CLICK > LOAD SAMPLE";
+			std::string msg = !module ? "SPOOLS" : module->edit().loading ? "LOADING..." : "CLICK TO LOAD A SAMPLE";
 			const float cx = (kPad + w - kPad) / 2;
 			ctx.text(cx, h / 2 - 4, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE, kTitle, kText, msg);
 			if (module) {

@@ -193,16 +193,6 @@ struct SliceKnob : TBase {
 	}
 };
 
-void chooseFile(Spools* module) {
-	auto l = module->loop();
-	std::string dir = l && !l->sourcePath.empty() ? system::getDirectory(l->sourcePath) : "";
-	osdialog_filters* filters = osdialog_filters_parse("Audio and loops:wav,aif,aiff,aifc,w64,flac,mp3,ogg,rx2,rex,rcy;All files:*");
-	char* path = osdialog_file(OSDIALOG_OPEN, dir.empty() ? nullptr : dir.c_str(), nullptr, filters);
-	osdialog_filters_free(filters);
-	if (!path) return;
-	module->load(path);
-	std::free(path);
-}
 
 // A text entry inside a menu: Enter applies it and closes the menu.
 struct MenuTextField : ui::TextField {
@@ -278,6 +268,17 @@ void tempoMenu(Menu* menu, Spools* m) {
 
 }
 
+void chooseFile(Spools* module) {
+	auto l = module->loop();
+	std::string dir = l && !l->sourcePath.empty() ? system::getDirectory(l->sourcePath) : "";
+	osdialog_filters* filters = osdialog_filters_parse("Audio and loops:wav,aif,aiff,aifc,w64,flac,mp3,ogg,rx2,rex,rcy;All files:*");
+	char* path = osdialog_file(OSDIALOG_OPEN, dir.empty() ? nullptr : dir.c_str(), nullptr, filters);
+	osdialog_filters_free(filters);
+	if (!path) return;
+	module->load(path);
+	std::free(path);
+}
+
 struct SpoolsWidget : ModuleWidget {
 	SpoolsWidget(Spools* module) {
 		setModule(module);
@@ -341,6 +342,7 @@ struct SpoolsWidget : ModuleWidget {
 
 	void step() override {
 		if (auto* m = getModule<Spools>()) {
+			m->takeBrowse();
 			m->watchSliceSelector();
 			m->flushHistory();
 			m->syncSidecar();

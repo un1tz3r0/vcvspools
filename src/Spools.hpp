@@ -229,5 +229,12 @@ struct Spools : Module {
 	std::vector<std::string> folderLoops;
 	void refreshFolder(bool force = false);  // lists the folder again if it changed, or always with `force`
 	int folderIndex();                       // of the current file in folderLoops, or -1
-	void browse(int delta);                  // loads the loop `delta` steps away, wrapping
+	// ◀ ▶ (DESIGN §15.5): finds the file on the worker; the widget's step() loads it via takeBrowse().
+	void browse(int delta);
+	void takeBrowse();
+	std::atomic<int> folderEnd{0};           // spools::FolderEnd
+	std::string browseRoot;                  // empty: the home folder
+	std::string browseRootOrHome() const;
+	std::mutex browseMutex;
+	std::string browseTarget;
 };

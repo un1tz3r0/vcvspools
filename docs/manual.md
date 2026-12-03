@@ -11,7 +11,15 @@ Spools is a loop player and slicer for VCV Rack 2, in the spirit of Reason's Dr.
 
 ## Browsing a folder
 
-Once a loop is loaded, ◂ and ▸ in the screen's header load the previous or next loop in the same folder, wrapping at the ends. Click the file name (or its ▾) for a list of the folder's loops, with the current one ticked; long folders are split into submenus. Every supported format is listed, in natural order (`amen 9` before `amen 10`).
+Click the empty display, or **LOAD** in its header, to pick a file. Once a loop is loaded, ◂ and ▸ load the previous or next loop in natural, case-insensitive order (`amen 9` before `amen 10`). Click the file name (or its ▾) for a list of the folder's loops, with the current one ticked; long folders are split into submenus. After LOAD the header shows the folder, relative to the browse root, and the file's place in it (`breaks/jungle  3/42`).
+
+Right-click → **Browsing → At the end of a folder** decides what ◂ ▸ do past the first or last file:
+
+- **Wrap** (default): go round to the other end of the folder.
+- **Stop**: stay on the last file.
+- **Walk the tree**: carry on through the whole tree under the browse root, depth-first, with files and subfolders sorted together. ▸ from a folder's last file goes on to the next file after that folder; ◂ from its first file goes back to the last file before it. Folders with no loops are skipped, and the walk wraps at the root's ends.
+
+The browse root is your home folder until you choose **Browsing → Set browse root to this folder**. A file outside the root walks only its own folder.
 
 While a clip is playing, a newly loaded loop waits for the end of the pattern. The screen shows the new loop straight away.
 

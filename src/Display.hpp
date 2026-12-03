@@ -3,6 +3,8 @@
 #include <vector>
 #include "Page.hpp"
 
+void chooseFile(Spools* module);  // the file chooser (LOAD)
+
 // The module's LCD. Drawn on the light layer so it stays lit in a dimmed room.
 struct SpoolsDisplay : widget::OpaqueWidget {
 	Spools* module = nullptr;
