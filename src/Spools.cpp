@@ -5,6 +5,7 @@
 #include "core/file.hpp"
 #include "core/library.hpp"
 #include "core/riff.hpp"
+#include "core/slicetabs.hpp"
 #include "core/units.hpp"
 
 using namespace spools;
