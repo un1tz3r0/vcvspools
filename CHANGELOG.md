@@ -2,6 +2,12 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.15.2
+
+- **New 40 HP panel** (DESIGN §15.1): the display across the top; six columns of a knob over its jack (RATE/CLOCK, MULT/RESET, PATTERN/SLT/PAT, LENGTH/LEN CV, PITCH/V/OCT, LOOP/LOOP CV); INDEX over GATE; and the black output box with PAT, TRIG, CV A, CV B, L, R, SLICE and END.
+- White knobs on dark ribbed skirts, silver jacks, and a dotted PAT → INDEX line that hides while INDEX is patched.
+- Patches saved with the 32 HP panel take more room; move neighbouring modules if they overlap.
+
 ## 2.15.1
 
 - Removed the §14 controls (DESIGN §15.9): the MODE, DIR and FILTER selectors, the START, LENGTH, DECAY, CUTOFF, RES and LEVEL knobs with their CV amounts and jacks, RUN, and the Loop count and Bars per cycle settings. Cables to removed jacks are dropped from old patches.

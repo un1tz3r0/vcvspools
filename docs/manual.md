@@ -17,15 +17,14 @@ While a clip is playing, a newly loaded loop waits for the end of the pattern. T
 
 ## Panel
 
-![Panel](images/v3-dark.png)
+![Panel](images/s15-dark-edit.png)
 
-The panel is 32 HP and follows Rack's light or dark panel setting.
+The panel is 40 HP and follows Rack's light or dark panel setting. (The picture is the approved mock; the display is redrawn to match it in 2.16.)
 
-- **Screen**: a black LCD in a bezel.
-  - The header shows the ◂ ▸ folder buttons, the file name with its ▾ folder list, the file's place in its folder (3/42), where the slices came from (SIDECAR, REX, ACID or AUTO), the slice count (or the selected slice), the current BPM in amber (a `?` means it was guessed) and the **CROP** button.
-  - The middle shows the loop with beat and bar lines. Each slice's waveform is outlined in cyan; the slice now playing turns amber, slices outside the region are dimmed, and playheads are white. Slice numbers run underneath.
-- **Knob**: PITCH. RATE, MULT, PATTERN, LENGTH and LOOP get their knobs with the 40 HP panel in 2.15.2.
-- **Inputs**: V/OCT, GATE, CLOCK and RESET. **Outputs**: L, R, SLICE, TRIG and END.
+- **Display** across the top: the file row, the loop with its slices, and the slice parameters (DESIGN §15.2).
+- **Six knob columns**, each knob above its jack: RATE over CLOCK, MULT over RESET, PATTERN over SLT/PAT, LENGTH over LEN CV, PITCH over V/OCT, and LOOP over LOOP CV.
+- **INDEX** above **GATE**, beside the columns.
+- **Outputs** in the black box: PAT, TRIG, CV A and CV B on top; L, R, SLICE and END below. The dotted line from PAT to INDEX shows the normal, and disappears when INDEX is patched.
 
 Everything else is in the right-click menu.
 
@@ -47,7 +46,7 @@ While slices are selected, PITCH edits those slices instead of the whole module.
 
 From 2.14 Spools is a slice-pattern sequencer (DESIGN §15). Playback always runs; RESET restarts the pattern at step 1.
 
-- **Steps.** A pattern is 1–64 steps on a grid of 16 per bar (right-click → **Transport → Grid**: 8, 12, 16, 24 or 32). The tempo is the **Rate** (it starts at the loop's own tempo) or **CLOCK** when patched, times the **Multiplier** (×1/8 … ×8). Rate and Multiplier get panel knobs in 2.15; until then they are set from their parameter tooltips.
+- **Steps.** A pattern is 1–64 steps on a grid of 16 per bar (right-click → **Transport → Grid**: 8, 12, 16, 24 or 32). The tempo is the **Rate** (it starts at the loop's own tempo) or **CLOCK** when patched, times the **Multiplier** (×1/8 … ×8).
 - **Clips.** Each step can hold a clip: a slice to start there. A clip plays the loop from its slice onward, each later slice starting at its own place in the loop, and carries on (wrapping round the loop) until the next clip starts. A new pattern is slice 1 on step 1, so the loop simply plays through. The pattern editor arrives in 2.16.
 - **GATE and INDEX.** A rising edge on GATE starts the slice that INDEX picks: C4 (0 V) is slice 1, and each semitone is one slice, wrapping both ways. Unpatched, GATE takes the pattern's own step triggers and INDEX takes **PAT**, the pattern's slice index. Patch INDEX through other modules (a quantizer, sample and hold, a random source) to change which slice each step plays; the step's trigger then waits 1 ms so the chain can answer.
 - **Length.** Each clip has a length (1.0 by default), multiplied by **Step length** (0.25–4; LEN CV adds 1.0 per volt). At 1.0 a clip plays until the next one starts; below 1.0 it fades out early. Above 1.0 it rings on under the next clip as a tail: the slice that was sounding loops between its loop points, with a short crossfade, for the extra part of the gap, while the next clip plays normally. **Loop** (and LOOP CV, 20 % per volt) slides every tail's loop window by up to its own length either way. Four voices play at once; a fifth clip takes over the oldest tail.
@@ -84,7 +83,7 @@ If the folder can't be written to, the header shows **RO** and nothing is saved 
 
 ## Inputs
 
-From 2.15.1 the filter, decay, level, start, length, run and their CV jacks are gone; cables to them are dropped from old patches. INDEX, SLT/PAT, LEN CV, LOOP CV, PAT, CV A and CV B appear on the panel in 2.15.2.
+The filter, decay, level, start, length and run controls of 2.13 and earlier are gone, and cables to their jacks are dropped from old patches.
 
 | Input | |
 |---|---|

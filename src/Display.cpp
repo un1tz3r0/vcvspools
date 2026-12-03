@@ -17,7 +17,7 @@ void SpoolsDisplay::drawLayer(const DrawArgs& args, int layer) {
 	if (layer != 1) return OpaqueWidget::drawLayer(args, layer);
 	NVGcontext* vg = args.vg;
 	nvgBeginPath(vg);
-	nvgRoundedRect(vg, 0, 0, box.size.x, box.size.y, 5);
+	nvgRoundedRect(vg, 0, 0, box.size.x, box.size.y, 8);
 	nvgFillColor(vg, kBg);
 	nvgFill(vg);
 	std::shared_ptr<window::Font> font = APP->window->loadFont(asset::system("res/fonts/ShareTechMono-Regular.ttf"));

@@ -84,7 +84,7 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
 
 - [ ] **2.15 Panel and I/O** (DESIGN §15.1, 15.9)
   - [x] 2.15.1 Remove the §14 selectors, filter, START/DECAY/CUTOFF/RES/LEVEL knobs, RUN and EOC; new param and port ids; old patches keep their cables where a jack survives
-  - [ ] 2.15.2 40 HP NanoVG panel: six knob-over-jack columns, INDEX/GATE, the black output box, the PAT → INDEX normal line, light/dark
+  - [x] 2.15.2 40 HP NanoVG panel: six knob-over-jack columns, INDEX/GATE, the black output box, the PAT → INDEX normal line, light/dark
   - [ ] 2.15.3 Outputs: PAT, TRIG, SLICE, CV A, CV B, END, L, R
 
 - [ ] **2.16 Display** (DESIGN §15.2, 15.5, 15.6)
