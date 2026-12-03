@@ -327,7 +327,7 @@ NanoVG-drawn. The title SPOOLS is top left, `un1tz3r0` top right, with screws in
 |---|---|---|---|
 | RATE | knob | 40–300 BPM, default the loop's tempo. Ignored while CLOCK is patched. | CLOCK (PPQN in the menu, default 4) |
 | MULT | stepped knob | ×1/8, ×1/4, ×1/2, ×1, ×2, ×4, ×8; default ×1. Applies to RATE and to CLOCK. | RESET |
-| PATTERN | stepped knob | 1–8 | PAT CV, 1 V per pattern, added to the knob |
+| PATTERN | stepped knob | 1–8 | SLT/PAT, 1 V/oct: octaves pick the slot, semitones the pattern (§15.4) |
 | LENGTH | knob | 0.25–4.0, default 1.0. Multiplies each step's own length. | LEN CV, 1 V = 1.0 |
 | PITCH | knob | ±24 semitones | V/OCT |
 | LOOP | knob | Slides every slice's tail loop window by ±100% of its size | LOOP CV, 1 V = 20% |
@@ -375,13 +375,14 @@ Mouse:
 - **Pitch**: PITCH + V/OCT + the slice's own pitch, independent of tempo, using the existing sinc resampler.
 - **Mute**: a muted slice is silent wherever it plays. TRIG and SLICE still fire.
 - **Tempo**: one step lasts 1/16 bar at the effective tempo (RATE or CLOCK, times MULT). Slices aren't stretched; they start on time and are cut or overlap by their lengths.
-- **Switching**: a new pattern (buttons, the PATTERN knob, PAT CV) starts when the current one ends. RESET restarts the current pattern at step 1 and applies a pending switch at once.
+- **Switching**: a new pattern (buttons, the PATTERN knob, SLT/PAT) starts when the current one ends. RESET restarts the current pattern at step 1 and applies a pending switch at once.
 
 ### 15.4 Slots
 
 Eight slots. Each holds a file, its slices and per-slice settings, its eight patterns, and its own BPM. The file row, tabs, LOOP lane and PATTERN lane always show the slot being edited.
 
 - A pad click queues its slot. It starts at the next launch point, set in the menu: *Pattern end* (default), *Bar*, *Beat* or *Immediately*. The playing slot keeps going until then.
+- **SLT/PAT** jack, 1 V/oct from C4 = slot 1, pattern 1. The whole octave picks the slot (C4 slot 1 … C11 slot 8, clamped), and the semitone within it picks the pattern (C pattern 1 … G pattern 8; G♯–B stay on 8). The PATTERN knob adds to the semitone, wrapping within 1–8. A change queues the slot or pattern exactly as a pad or pattern button would, so it takes effect at the next launch point or pattern end. While the jack is patched, it decides the playing slot, and the pads only choose which slot is being edited. Empty slots are skipped to the next filled one above.
 - ◀ ▶, the file popup and LOAD load into the slot being edited. While that slot is playing, the new file swaps in at the next launch point, as in 2.13.
 - *Clear slot* in the context menu empties the slot being edited and stops it if it is playing. An empty slot plays silence and still runs its clock, so END and the pattern timing keep going.
 - Patches from 2.13 and earlier load into slot 1, with a single default pattern.
