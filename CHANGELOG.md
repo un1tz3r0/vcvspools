@@ -2,6 +2,12 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.17.1
+
+- **RATE is now a tempo multiplier** (DESIGN §16.2), ×1/4 … ×4 with ×1 at the centre, applied on top of CLOCK or the internal tempo, never ignored.
+- **Internal tempo** (right-click): the tempo while CLOCK is unpatched. The first loaded loop sets it; type, halve, double or tap it.
+- Patches from 2.14–2.16 move their RATE BPM into the internal tempo and set RATE to ×1.
+
 ## 2.16.6
 
 - **PLAY mode** (DESIGN §15.2): the EDIT/PLAY switch in the tab row swaps the PATTERN lane for eight slot pads with mini waveforms. Playing, queued (NEXT), edited and empty slots each look different; a click queues the slot and opens it for editing.

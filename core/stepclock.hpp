@@ -7,6 +7,8 @@ namespace spools {
 // MULT positions (DESIGN §15.1): ×1/8 .. ×8 in powers of two.
 constexpr int kMultSteps = 7;
 inline double multFactor(int index) { return std::ldexp(1.0, std::clamp(index, 0, kMultSteps - 1) - 3); }
+// RATE (DESIGN §16.2): -2..2 octaves of tempo, ×1/4 … ×4, always applied on top of CLOCK or the internal tempo.
+inline double rateFactor(float octaves) { return std::exp2(std::clamp(double(octaves), -2.0, 2.0)); }
 
 // Pattern step counter (DESIGN §15.3). Follows the TimeBase beat, so call it after TimeBase::process on the
 // same sample. Position is advanced by beat deltas, so changing MULT or the grid never jumps the step.

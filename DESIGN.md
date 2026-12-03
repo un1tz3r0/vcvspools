@@ -412,7 +412,7 @@ The §14 selectors (MODE, TAIL, DIR, SLICE, FILTER), the filter, the START, DECA
 
 ## 16. Pattern options, ratchets and tempo (2.17 onward)
 
-Status: draft for sign-off. Where this section and §15 disagree, this section wins.
+Status: signed off 2026-12-03. Where this section and §15 disagree, this section wins.
 
 ### 16.1 Panel (48 HP, fixed width)
 
@@ -433,7 +433,7 @@ OFFSET takes over LOOP's parameter and jack ids, so old cables carry over. The t
 
 ### 16.2 Tempo
 
-The base tempo is CLOCK when it is patched, or else the internal tempo: the loop's BPM when the first file loads, changed in the menu (**Transport → Internal tempo**: type, halve, double or tap). RATE then multiplies it, and MULT on top, whether or not CLOCK is patched. Nothing ignores RATE. Patches from 2.16 move their RATE BPM into the internal tempo and set RATE to ×1.
+The base tempo is CLOCK when it is patched, or else the internal tempo: the loop's BPM when the first file loads, changed in the context menu (**Internal tempo**: type, halve, double or tap). RATE then multiplies it, and MULT on top, whether or not CLOCK is patched. Nothing ignores RATE. Patches from 2.16 move their RATE BPM into the internal tempo and set RATE to ×1.
 
 ### 16.3 Per-pattern options
 

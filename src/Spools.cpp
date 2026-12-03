@@ -22,7 +22,7 @@ Spools::Spools() {
 	config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
 	configParam(PITCH_PARAM, -24.f, 24.f, 0.f, "Pitch", " st");
 	configSwitch(SLICE_PARAM, 0.f, float(kSliceLabels.size() - 1), 1.f, "Slice on load", kSliceLabels);
-	configParam(RATE_PARAM, 40.f, 300.f, 120.f, "Rate", " BPM");
+	configParam(RATE_PARAM, -2.f, 2.f, 0.f, "Rate", "×", 2.f);
 	configSwitch(MULT_PARAM, 0.f, float(kMultSteps - 1), 3.f, "Multiplier", {"×1/8", "×1/4", "×1/2", "×1", "×2", "×4", "×8"});
 	configSwitch(PATTERN_PARAM, 0.f, float(kPatterns - 1), 0.f, "Pattern", {"1", "2", "3", "4", "5", "6", "7", "8"});
 	configParam(STEP_LENGTH_PARAM, Pattern::kMinLength, Pattern::kMaxLength, 1.f, "Step length", "×");
@@ -59,6 +59,20 @@ Spools::Spools() {
 }
 
 Spools::~Spools() { worker.reset(); }
+
+void Spools::fromJson(json_t* root) {
+	// Before 2.17 RATE held BPM (40–300), which the new range would clamp away: read it raw first.
+	if (json_t* ps = json_object_get(root, "params")) {
+		size_t i;
+		json_t* p;
+		json_array_foreach(ps, i, p) {
+			json_t* id = json_object_get(p, "id");
+			json_t* v = json_object_get(p, "value");
+			if (id && v && json_integer_value(id) == RATE_PARAM && json_number_value(v) > 2.5) legacyRateBpm = float(json_number_value(v));
+		}
+	}
+	Module::fromJson(root);
+}
 
 void Spools::publish(std::shared_ptr<const Loop> l, int slot) {
 	Slot& s = slots[slot < 0 ? editSlot : slot];
@@ -164,7 +178,7 @@ void Spools::load(const std::string& path, std::shared_ptr<SavedLoop> saved, int
 				status.clear();
 			}
 			st.sidecarReadOnly = false;
-			if (!saved && slot == playSlot) params[RATE_PARAM].setValue(clamp(float(l->bpm), 40.f, 300.f));  // RATE starts at the loop's tempo
+			if (!saved && !tempoSet) { internalBpm = clamp(float(l->bpm), 20.f, 400.f); tempoSet = true; }  // the first loop sets the tempo
 			publish(l, slot);
 		}
 		else setStatus(err);
@@ -419,6 +433,8 @@ void Spools::commitEdit(std::shared_ptr<const Loop> before, std::shared_ptr<cons
 
 void Spools::onReset(const ResetEvent& e) {
 	Module::onReset(e);
+	internalBpm = 120;
+	tempoSet = false;
 	ppqn = 1;
 	eco = false;
 	embedAudio = true;
@@ -451,9 +467,9 @@ void Spools::process(const ProcessArgs& args) {
 	const bool clockConnected = inputs[CLOCK_INPUT].isConnected();
 	const bool edge = clockTrigger.process(inputs[CLOCK_INPUT].getVoltage(), 0.1f, 1.f);
 	timebase.setPpqn(ppqn);
-	timebase.setFallbackBpm(params[RATE_PARAM].getValue());
+	timebase.setFallbackBpm(internalBpm);
 	timebase.process(clockConnected, edge, args.sampleTime);
-	const double mult = multFactor(int(params[MULT_PARAM].getValue()));
+	const double mult = multFactor(int(params[MULT_PARAM].getValue())) * rateFactor(params[RATE_PARAM].getValue());
 	currentBpm = float(timebase.bpm() * mult);
 	const double beat = timebase.phase(), dBeat = beat - lastBeat;
 	lastBeat = beat;
@@ -694,6 +710,7 @@ json_t* Spools::dataToJson() {
 	json_object_set_new(root, "stretchTail", json_real(stretchTail));
 	json_object_set_new(root, "barBeats", json_real(barBeats));
 	json_object_set_new(root, "tail", json_integer(tailMode));
+	json_object_set_new(root, "internalBpm", json_real(internalBpm));
 	json_object_set_new(root, "accent", json_integer(accent));
 	json_object_set_new(root, "folderEnd", json_integer(folderEnd));
 	if (!browseRoot.empty()) json_object_set_new(root, "browseRoot", json_string(browseRoot.c_str()));
@@ -851,8 +868,16 @@ void Spools::dataFromJson(json_t* root) {
 	}
 	else if (json_t* j = json_object_get(root, "loop")) {  // before 2.14: one loop, played at its own tempo
 		restore(j, 0);
-		if (json_t* bpm = json_object_get(j, "bpm")) params[RATE_PARAM].setValue(clamp(float(json_number_value(bpm)), 40.f, 300.f));
+		if (json_t* bpm = json_object_get(j, "bpm")) legacyRateBpm = float(json_number_value(bpm));
 	}
+	// Before 2.17 RATE was the tempo in BPM; it becomes the internal tempo and RATE goes to ×1.
+	if (json_t* x = json_object_get(root, "internalBpm")) internalBpm = clamp(float(json_number_value(x)), 20.f, 400.f);
+	else if (legacyRateBpm > 0) {
+		internalBpm = clamp(legacyRateBpm, 20.f, 400.f);
+		params[RATE_PARAM].setValue(0.f);
+	}
+	tempoSet = true;
+	legacyRateBpm = 0;
 	editSlot = clamp(int(json_integer_value(json_object_get(root, "editSlot"))), 0, kSlots - 1);
 	playSlot = clamp(int(json_integer_value(json_object_get(root, "playSlot"))), 0, kSlots - 1);
 }

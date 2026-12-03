@@ -25,6 +25,9 @@ TEST_CASE("MULT positions are powers of two from 1/8 to 8") {
 	CHECK(multFactor(3) == 1);
 	CHECK(multFactor(6) == 8);
 	CHECK(multFactor(99) == 8);
+	CHECK(rateFactor(0) == 1);
+	CHECK(rateFactor(-2) == 0.25);
+	CHECK(rateFactor(9) == 4);
 }
 
 TEST_CASE("sixteen steps per bar, wrapping with END") {

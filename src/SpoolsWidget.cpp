@@ -215,10 +215,11 @@ struct MenuTextField : ui::TextField {
 // Stays open, so you can click along with the loop.
 struct TapItem : ui::MenuItem {
 	Spools* m;
+	std::function<void(double)> set;
 	double bpm = 0;
 	void onAction(const ActionEvent& e) override {
 		bpm = m->tapTempo.tap(system::getTime());
-		if (bpm > 0) m->setLoopBpm(bpm);
+		if (bpm > 0) set(bpm);
 		e.context->consumed = false;
 	}
 	void step() override {
@@ -249,20 +250,26 @@ void cropMenu(Menu* menu, Spools* m) {
 	menu->addChild(createMenuItem("Whole file", "", [=] { m->setCrop({0, l->source->frames}); }));
 }
 
+// A BPM: typed, halved, doubled or tapped.
+void bpmMenu(Menu* menu, Spools* m, std::string label, double bpm, std::function<void(double)> set) {
+	menu->addChild(createMenuLabel(label));
+	menu->addChild(new MenuTextField(string::f("%.2f", bpm), [=](const std::string& t) {
+		char* end = nullptr;
+		double v = std::strtod(t.c_str(), &end);
+		if (end != t.c_str()) set(v);
+	}));
+	menu->addChild(createMenuItem("Halve", string::f("%.2f", bpm / 2), [=] { set(bpm / 2); }));
+	menu->addChild(createMenuItem("Double", string::f("%.2f", bpm * 2), [=] { set(bpm * 2); }));
+	TapItem* tap = createMenuItem<TapItem>("Tap tempo");
+	tap->m = m;
+	tap->set = set;
+	menu->addChild(tap);
+}
+
 void tempoMenu(Menu* menu, Spools* m) {
 	auto l = m->loop();
 	if (!l) return;
-	menu->addChild(createMenuLabel(l->bpmKnown ? "Loop BPM" : "Loop BPM (estimated)"));
-	menu->addChild(new MenuTextField(string::f("%.2f", l->bpm), [=](const std::string& t) {
-		char* end = nullptr;
-		double v = std::strtod(t.c_str(), &end);
-		if (end != t.c_str()) m->setLoopBpm(v);
-	}));
-	menu->addChild(createMenuItem("Halve", string::f("%.2f", l->bpm / 2), [=] { m->setLoopBpm(l->bpm / 2); }));
-	menu->addChild(createMenuItem("Double", string::f("%.2f", l->bpm * 2), [=] { m->setLoopBpm(l->bpm * 2); }));
-	TapItem* tap = createMenuItem<TapItem>("Tap tempo");
-	tap->m = m;
-	menu->addChild(tap);
+	bpmMenu(menu, m, l->bpmKnown ? "Loop BPM" : "Loop BPM (estimated)", l->bpm, [=](double v) { m->setLoopBpm(v); });
 }
 
 
@@ -363,6 +370,10 @@ struct SpoolsWidget : ModuleWidget {
 		}));
 		menu->addChild(createSubmenuItem("Crop", "", [=](Menu* sub) { cropMenu(sub, m); }));
 		menu->addChild(createSubmenuItem("Loop tempo", "", [=](Menu* sub) { tempoMenu(sub, m); }));
+		if (m)
+			menu->addChild(createSubmenuItem("Internal tempo", string::f("%.1f BPM", m->internalBpm.load()), [=](Menu* sub) {
+				bpmMenu(sub, m, "BPM while CLOCK is unpatched", m->internalBpm, [=](double v) { m->internalBpm = clamp(float(v), 20.f, 400.f); });
+			}));
 		menu->addChild(new MenuSeparator);
 		appendSettingsMenus(menu, m);
 	}

@@ -196,6 +196,10 @@ struct Spools : Module {
 	std::atomic<float> playheads[kMaxVoices];  // source frame, < 0 when idle
 	std::atomic<int> activeChannels{0};
 	std::atomic<float> currentBpm{120};
+	std::atomic<float> internalBpm{120};  // tempo when CLOCK is unpatched (DESIGN §16.2)
+	bool tempoSet = false;                // the first loaded file sets internalBpm, later ones don't
+	float legacyRateBpm = 0;              // RATE's BPM from a pre-2.17 patch, while loading it
+	void fromJson(json_t* root) override;
 
 	// Load state (UI thread).
 	std::mutex statusMutex;
