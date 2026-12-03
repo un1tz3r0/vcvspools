@@ -691,6 +691,7 @@ json_t* Spools::dataToJson() {
 	json_object_set_new(root, "folderEnd", json_integer(folderEnd));
 	if (!browseRoot.empty()) json_object_set_new(root, "browseRoot", json_string(browseRoot.c_str()));
 	json_object_set_new(root, "waveColour", json_integer(waveColour));
+	json_object_set_new(root, "sliceTab", json_integer(sliceTab));
 	json_object_set_new(root, "gridSteps", json_integer(gridSteps));
 	json_object_set_new(root, "launchAt", json_integer(launchAt));
 	json_object_set_new(root, "displayPage", json_integer(displayPage));
@@ -814,6 +815,7 @@ void Spools::dataFromJson(json_t* root) {
 	// Before 2.15 the tail mode was a panel selector.
 	json_t* tail = json_object_get(root, "tail");
 	tailMode = clamp(tail ? int(json_integer_value(tail)) : int(params[UNUSED_TAIL_PARAM].getValue()), 0, int(tailChoices().size()) - 1);
+	if (json_t* x = json_object_get(root, "sliceTab")) sliceTab = clamp(int(json_integer_value(x)), 0, 5);
 	if (json_t* x = json_object_get(root, "waveColour")) waveColour = clamp(int(json_integer_value(x)), 0, 1);
 	if (json_t* x = json_object_get(root, "folderEnd")) folderEnd = clamp(int(json_integer_value(x)), 0, int(FolderEnd::Walk));
 	if (json_t* x = json_object_get(root, "browseRoot")) browseRoot = json_string_value(x) ? json_string_value(x) : "";

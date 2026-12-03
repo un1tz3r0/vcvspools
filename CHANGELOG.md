@@ -2,6 +2,12 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.16.4
+
+- **The display's new layout** (DESIGN §15.2): file row, tab row, the **LOOP** lane and the **parameter strip**. The region bracket and trim handles of §14 are gone from the display (saved values still apply).
+- **LOOP lane**: numbered slices over the coloured waveform; split by double-click, merge with Ctrl-double-click, drag edges, M (or right-click) to mute, and drag the selected slice's loop-point bracket.
+- **Parameter strip** with six tabs, PITCH, LOOP, LEVEL, DECAY, CV A and CV B: drag a value to edit it (the whole selection moves together), double-click to reset.
+
 ## 2.16.3
 
 - **File row** (DESIGN §15.5): a **LOAD** button beside the file name, and the folder (relative to the browse root) with the file's place in it. Clicking an empty display opens the file chooser too.

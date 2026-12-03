@@ -48,6 +48,8 @@ struct Page {
 	virtual bool onHoverScroll(const DisplayContext&, Vec, const widget::Widget::HoverScrollEvent&) { return false; }
 	virtual void onDragEnd(const DisplayContext&) {}
 	virtual void onDoubleClick(const DisplayContext&, Vec) {}
+	virtual bool onKey(const DisplayContext&, Vec, int /*key*/) { return false; }  // while hovered
+	virtual bool onContextMenu(const DisplayContext&, Vec) { return false; }       // right-click; false leaves the module menu
 };
 
 std::unique_ptr<Page> makeLoopPage();

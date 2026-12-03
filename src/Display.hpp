@@ -18,6 +18,7 @@ struct SpoolsDisplay : widget::OpaqueWidget {
 	void onHoverScroll(const HoverScrollEvent& e) override;
 	void onDragEnd(const DragEndEvent& e) override;
 	void onDoubleClick(const DoubleClickEvent& e) override;
+	void onHoverKey(const HoverKeyEvent& e) override;
 
 private:
 	Vec dragPos;

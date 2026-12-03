@@ -38,13 +38,19 @@ Everything else is in the right-click menu.
 
 ## Editing slices on the display
 
-- **Select**: click a slice to select it, and click it again to deselect it. Shift- or Ctrl-click adds a slice to the selection or removes it. Click the header or the slice numbers to clear the selection.
-- **Move a boundary**: drag it. It snaps to the slicing grid; hold Alt for free movement.
-- **Add or delete**: double-click to add a slice (snapped the same way). Ctrl-double-click a boundary to delete it.
-- **Trim**: a selected slice shows two white triangles along its bottom edge. Drag them to set the slice's own start and end trim.
-- **Region**: drag the amber tabs at the top corners of the bracket to choose which slices are reachable.
-- **Zoom and scroll**: the scroll wheel zooms around the pointer, and dragging with the middle button scrolls. A bar along the bottom shows where you are.
+The **LOOP** lane shows the whole loop cut into numbered slices.
+
+- **Select**: click a slice to select it, and click it again to deselect it. Shift- or Ctrl-click adds a slice to the selection or removes it. Click the header or the space above the lane to clear the selection.
+- **Move an edge**: drag it. It snaps to the slicing grid; hold Alt for free movement. A selected slice shows a handle on each edge.
+- **Split and merge**: double-click to split a slice at the pointer (snapped the same way). Ctrl-double-click an edge to merge the slices on either side.
+- **Mute**: press M over the display to mute or unmute the selected slices (or the one under the pointer), or right-click a slice. A muted slice is hatched and marked M.
+- **Loop points**: a selected slice shows the loop its tail plays as a bracket along the bottom: faint while it is automatic, solid once you set it. Drag the bracket's square handles to set it; right-click → **Reset loop points** goes back to automatic.
+- **Zoom and scroll**: the scroll wheel zooms around the pointer, and dragging with the middle button scrolls. A bar above the lane shows where you are.
 - Every edit can be undone with Rack's Undo.
+
+### The parameter strip
+
+Under the lane, the strip shows each slice's value for the tab chosen above it: **PITCH** (semitones), **LOOP** (the tail's loop length in ms, or AUTO), **LEVEL** (dB), **DECAY** (100% rings out in full), **CV A** and **CV B** (volts, on the outputs of the same name). Drag a slice's value up or down to change it; Shift drags finely. With several slices selected, dragging any of them moves them all by the same amount. Double-click resets the value.
 
 ### Slice edit: the knobs on selected slices
 

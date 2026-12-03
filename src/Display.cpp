@@ -31,7 +31,10 @@ void SpoolsDisplay::drawLayer(const DrawArgs& args, int layer) {
 }
 
 void SpoolsDisplay::onButton(const ButtonEvent& e) {
-	if (e.button == GLFW_MOUSE_BUTTON_RIGHT) return;  // leave right-clicks to the module's context menu
+	if (e.button == GLFW_MOUSE_BUTTON_RIGHT) {  // the page's own menu, else the module's
+		if (e.action == GLFW_PRESS && page->onContextMenu(context(), e.pos)) e.consume(this);
+		return;
+	}
 	if (e.action == GLFW_PRESS) dragPos = e.pos;
 	e.consume(this);  // owning the press is what lets this widget receive the drag
 	page->onButton(context(), e.pos, e);
@@ -52,3 +55,8 @@ void SpoolsDisplay::onHoverScroll(const HoverScrollEvent& e) {
 void SpoolsDisplay::onDragEnd(const DragEndEvent& e) { page->onDragEnd(context()); }
 
 void SpoolsDisplay::onDoubleClick(const DoubleClickEvent& e) { page->onDoubleClick(context(), dragPos); }
+
+void SpoolsDisplay::onHoverKey(const HoverKeyEvent& e) {
+	if (e.action == GLFW_PRESS && (e.mods & RACK_MOD_MASK) == 0 && page->onKey(context(), e.pos, e.key)) e.consume(this);
+	else OpaqueWidget::onHoverKey(e);
+}
