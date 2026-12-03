@@ -64,6 +64,11 @@ public:
 	VoiceOut play(const SeqEvent& e, double beatPeriod, const Loop& loop, const VoiceParams& vp, float engineRate);
 	void reset();
 	const SlicePlayer& player() const { return players[cur]; }
+	// Fades out what is sounding, as at the end of a note.
+	void release(const VoiceParams& vp) { noteOff(vp); released = true; }
+	// Turns the sounding slice into a sustained tail (DESIGN §15.3): it loops between its loop points,
+	// slid by `shift` (-1..1) times the loop's length, until released.
+	void hold(const Loop& l, const VoiceParams& vp, float shift);
 
 private:
 	NoteSequencer seq;
@@ -79,6 +84,7 @@ private:
 	float glideRate = 0, glideCoef = 0, lastPitch = 0;
 	struct { FilterType type = FilterType::Off; float cutoff = -99, res = -1, rate = 0; } filterSet;
 	float eventPitch = 0;  // the playing event's pitch offset
+	float engineRate = 0;  // as last played
 	float velocity[2] = {1, 1};  // each player's step velocity
 	int quiet = 0;  // samples of silence with no player active
 	static constexpr int kQuietAfter = 4800;  // the filter's tail at the highest resonance is shorter

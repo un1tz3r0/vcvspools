@@ -412,7 +412,7 @@ void Spools::process(const ProcessArgs& args) {
 	Slot& ps = slots[playSlot];
 	// A different file waits for the pattern's end while a clip plays (DESIGN §15.4); edits apply at once.
 	const Loop* l = ps.exchange.acquire([&](const Loop* cur, const Loop* next) {
-		return cur && next->source != cur->source && clipSeq.playing() && !patternEnded;
+		return cur && next->source != cur->source && patternVoices.playing(patternVoices.main()) && !patternEnded;
 	});
 	patternEnded = false;
 
@@ -428,15 +428,13 @@ void Spools::process(const ProcessArgs& args) {
 	if (dBeat > 0 && dBeat < 1) patternBeat += dBeat * mult;
 	const bool reset = resetTrigger.process(inputs[RESET_INPUT].getVoltage(), 0.1f, 1.f);
 
-	activeChannels = 1;
+	activeChannels = PatternVoices::kVoices;
 	for (int id = 0; id < OUTPUTS_LEN; id++) outputs[id].setChannels(1);
 	if (!l) {
 		for (int id = 0; id < OUTPUTS_LEN; id++) outputs[id].setVoltage(0.f);
-		voices[0].reset();
-		clipSeq.reset();
+		patternVoices.reset();
 		stepClock.restart();
-		playheads[0] = -1.f;
-		playingSlice[0] = -1;
+		for (int v = 0; v < PatternVoices::kVoices; v++) { playheads[v] = -1.f; playingSlice[v] = -1; }
 		return;
 	}
 
@@ -466,8 +464,18 @@ void Spools::process(const ProcessArgs& args) {
 		}
 		if (internalDelay >= 0.f && (internalDelay -= args.sampleTime) < 0.f) launch = true;
 	}
-	if (launch) clipSeq.launch(indexPatched ? voltsToSemitones(inputs[INDEX_INPUT].getVoltage()) : internalSlice);
-	const SeqEvent e = clipSeq.process(patternBeat, *l);
+	if (launch) {  // the clip sounding at this step sets the length and the time to the next one
+		const Clip& c = pat.clipAt(st.step);
+		size_t ci = 0;
+		while (ci + 1 < pat.clips.size() && pat.clips[ci].step != c.step) ci++;
+		PatternVoices::Launch pl;
+		pl.semitones = indexPatched ? voltsToSemitones(inputs[INDEX_INPUT].getVoltage()) : internalSlice;
+		pl.gapSeconds = pat.gapAfter(ci) * st.stepBeats * timebase.beatPeriod();
+		pl.length = clamp(c.length * (params[STEP_LENGTH_PARAM].getValue() + inputs[STEP_LENGTH_INPUT].getVoltage()),
+			Pattern::kMinLength, Pattern::kMaxLength);
+		pl.loopShift = clamp(params[LOOP_PARAM].getValue() + inputs[LOOP_INPUT].getVoltage() * 0.2f, -1.f, 1.f);
+		patternVoices.launch(pl);
+	}
 
 	if (paramDivider.process()) {  // knob-only values change slowly
 		VoiceParams& g = globalParams;
@@ -489,7 +497,7 @@ void Spools::process(const ProcessArgs& args) {
 	vp.res = clamp(knob(RES_PARAM) + cv(RES_INPUT, RES_ATT_PARAM) * 0.1f, 0.f, 1.f);
 	vp.decay = clamp(knob(DECAY_PARAM) + cv(DECAY_INPUT, DECAY_ATT_PARAM) * 0.1f, 0.f, 1.f);
 
-	const VoiceOut o = voices[0].play(e, timebase.beatPeriod() / mult, *l, vp, args.sampleRate);
+	const VoiceOut o = patternVoices.process(patternBeat, timebase.beatPeriod() / mult, *l, vp, args.sampleRate);
 	if (o.trig) trigPulse.trigger(1e-3f);
 	const bool trig = trigPulse.process(args.sampleTime), end = endPulse.process(args.sampleTime);
 	const SliceParams none;
@@ -503,8 +511,11 @@ void Spools::process(const ProcessArgs& args) {
 	outputs[EOC_OUTPUT].setVoltage(end ? 10.f : 0.f);
 	outputs[CV_A_OUTPUT].setVoltage(clamp(sp.cvA, -10.f, 10.f));
 	outputs[CV_B_OUTPUT].setVoltage(clamp(sp.cvB, -10.f, 10.f));
-	playingSlice[0] = o.playing ? o.slice : -1;
-	playheads[0] = o.playing ? float(voices[0].player().position()) : -1.f;
+	for (int v = 0; v < PatternVoices::kVoices; v++) {
+		const bool on = patternVoices.playing(v);
+		playingSlice[v] = on ? patternVoices.slice(v) : -1;
+		playheads[v] = on ? float(patternVoices.voice(v).player().position()) : -1.f;
+	}
 }
 
 void Spools::onSave(const SaveEvent& e) {

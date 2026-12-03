@@ -2,6 +2,12 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.14.4
+
+- **Clip lengths and tails** (DESIGN §15.3): a clip's length times **Step length** (0.25–4, plus LEN CV) decides how long it plays, as a multiple of the time to the next clip. Below 1.0 it fades out early. Above 1.0 its sounding slice keeps going under the next clip as a tail, looping between its loop points, and **Loop** (plus LOOP CV) slides the tail's loop window.
+- Four voices: the next clip takes a free voice or the oldest tail.
+- A slice that has only just ended can still become a tail; it comes back inside its loop instead of replaying its attack.
+
 ## 2.14.3
 
 Playback is now the pattern engine (DESIGN §15.3). Note mode, Loop mode and polyphony are gone.

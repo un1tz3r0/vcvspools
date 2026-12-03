@@ -5,7 +5,7 @@
 #include <mutex>
 #include <string>
 #include "plugin.hpp"
-#include "core/clipsequencer.hpp"
+#include "core/patternvoices.hpp"
 #include "core/exchange.hpp"
 #include "core/stepclock.hpp"
 #include "core/length.hpp"
@@ -103,7 +103,7 @@ struct Spools : Module {
 	spools::TimeBase timebase;
 	// Pattern engine (DESIGN §15.3, audio thread).
 	spools::StepClock stepClock;
-	spools::ClipSequencer clipSeq;
+	spools::PatternVoices patternVoices;
 	double lastBeat = 0, patternBeat = 0;  // TimeBase beat last sample; pattern time (beats x MULT)
 	int internalSlice = 0;                 // slice of the last clip the pattern reached (PAT out)
 	float internalDelay = -1;              // seconds until a pattern step triggers, while INDEX is patched
