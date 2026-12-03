@@ -463,7 +463,7 @@ RATCHET (plus RAT CV) moves every clip's rate up or down the list, and REPEAT (p
 
 A seventh tab, **OPTS**, sits after CV B. The slice tabs narrow to fit beside the pattern buttons. In EDIT mode, OPTS swaps the LOOP lane, strip and PATTERN lane for the shown pattern's options page:
 
-- **Settings** in two columns of name and value: GRID, STEPS, START AT, START FROM, LOOP (from–to), LOOPS, END, ALT, CHANCE (end), STEP CHANCE, then the PITCH, LENGTH, OFFSET, MULT and RATE offsets. Drag a value vertically or click it for a menu. Double-click resets.
+- **Settings** in four columns of name and value: GRID, STEPS, START AT, START FROM; LOOP FROM, LOOP TO, LOOPS, STEP CHANCE; END, END CHANCE, ALT, MULT; PITCH, LENGTH, OFFSET, RATE. Values that differ from the default show in the second accent. Drag a value vertically or click it for a menu. Double-click resets.
 - **Step strip**: the pattern's steps with three rows, CHANCE, RATE and REPEAT, edited like the parameter strip.
 - **Operations**: COPY TO… (any pattern of any slot), CLEAR, REVERSE, ROTATE ◀ ▶ and SHUFFLE (shuffles which slices sit on the clip steps). Each is one undo step.
 

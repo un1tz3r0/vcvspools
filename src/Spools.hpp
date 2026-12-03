@@ -155,7 +155,7 @@ struct Spools : Module {
 	std::atomic<int> tailMode{0};  // index into tailChoices()
 	std::atomic<int> accent{0};    // display hue, an index into the colour wheel (core/color.hpp)
 	std::atomic<int> waveColour{0};  // 0 spectral, 1 per-slice palette
-	std::atomic<int> sliceTab{0};    // the display's parameter tab, spools::SliceTab
+	std::atomic<int> sliceTab{0};    // the display's parameter tab, spools::SliceTab, or kSliceTabs for OPTS
 	// Display state (UI thread).
 	int displayPage = 0;  // 0 EDIT, 1 PLAY (DESIGN §15.2)
 	float viewStart = 0, viewSpan = 1;  // visible part of the loop, as fractions of its length

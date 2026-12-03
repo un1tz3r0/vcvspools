@@ -44,6 +44,7 @@ constexpr float kHandleBand = 10; // px at the bottom of the lane that hold the 
 math::Rect tabRect(int i) { return math::Rect(Vec(kTabsX + kTabStep * float(i), kTabY), Vec(kTabW, kTabH)); }
 math::Rect modeRect(int i) { return math::Rect(Vec(kPad + 42 * float(i), kTabY), Vec(40, kTabH)); }  // EDIT, PLAY
 bool playView(const DisplayContext& ctx) { return ctx.module && ctx.module->displayPage == 1; }
+bool optsView(const DisplayContext& ctx) { return ctx.module && !playView(ctx) && ctx.module->sliceTab == kSliceTabs; }
 
 // Slot pads in PLAY mode: two rows of four below the strip.
 math::Rect padRect(const DisplayContext& ctx, int i) {
@@ -95,6 +96,8 @@ struct LoopPage : Page {
 	int ghostStep = 0, ghostSlice = 0;
 	float nameRight = 0;  // right edge of the file name and its dropdown arrow, as last drawn
 	math::Rect loadButton;  // as last drawn; empty when there was no room
+	std::unique_ptr<Page> opts = makeOptsPage();
+	bool optsDrag = false;  // the press went to the OPTS page
 
 	// Crop view: the whole source file, the crop as a bright window with handles. Edits preview here and
 	// apply (re-slicing plain audio) when the mouse is released.
@@ -311,14 +314,21 @@ struct LoopPage : Page {
 		if (e.button != GLFW_MOUSE_BUTTON_LEFT) return false;
 
 		if (pos.y >= kTabY && pos.y < kTabY + kTabH) {
-			for (int i = 0; i < kSliceTabs; i++)
-				if (tabRect(i).contains(pos)) m->sliceTab = i;
+			for (int i = 0; i <= kSliceTabs; i++)
+				if (tabRect(i).contains(pos)) {
+					m->sliceTab = i;
+					if (i == kSliceTabs) m->displayPage = 0;  // OPTS belongs to EDIT mode
+				}
 			for (int i = 0; i < kPatterns; i++)
 				if (patRect(ctx, i).contains(pos)) m->queuePattern(i);
 			for (int i = 0; i < 2; i++)
-				if (modeRect(i).contains(pos)) m->displayPage = i;
+				if (modeRect(i).contains(pos)) {
+					m->displayPage = i;
+					if (i == 1 && m->sliceTab == kSliceTabs) m->sliceTab = 0;
+				}
 			return true;
 		}
+		if (optsView(ctx)) return optsDrag = opts->onButton(ctx, pos, e);
 		pressPos = pos;
 		if (pos.y >= kRulerT && playView(ctx)) {  // a pad queues its slot and opens it for editing
 			for (int i = 0; i < Spools::kSlots; i++)
@@ -389,6 +399,7 @@ struct LoopPage : Page {
 
 	bool onDragMove(const DisplayContext& ctx, Vec pos, const widget::Widget::DragMoveEvent& e) override {
 		Spools* m = ctx.module;
+		if (optsDrag) return opts->onDragMove(ctx, pos, e);
 		if (!m || !dragBase || drag == Drag::None) return false;
 		const Loop& l = *dragBase;
 		Geometry g(ctx, l);
@@ -481,6 +492,10 @@ struct LoopPage : Page {
 	}
 
 	void onDragEnd(const DisplayContext& ctx) override {
+		if (optsDrag) {
+			optsDrag = false;
+			return opts->onDragEnd(ctx);
+		}
 		if (ctx.module && previewing && dragBase && (cropPreview.start != dragBase->crop.start || cropPreview.end != dragBase->crop.end))
 			ctx.module->setCrop(cropPreview);
 		previewing = false;
@@ -498,6 +513,7 @@ struct LoopPage : Page {
 	void onDoubleClick(const DisplayContext& ctx, Vec pos) override {
 		Spools* m = ctx.module;
 		if (!m || !ctx.loop || pos.y < kLaneT || m->cropView) return;
+		if (optsView(ctx)) return opts->onDoubleClick(ctx, pos);
 		const Loop& l = *ctx.loop;
 		Geometry g(ctx, l);
 		if (pos.x < g.x0) return;
@@ -521,7 +537,7 @@ struct LoopPage : Page {
 	// M mutes or unmutes the selection, or the slice under the pointer.
 	bool onKey(const DisplayContext& ctx, Vec pos, int key) override {
 		Spools* m = ctx.module;
-		if (!m || !ctx.loop || key != GLFW_KEY_M || m->cropView) return false;
+		if (!m || !ctx.loop || key != GLFW_KEY_M || m->cropView || optsView(ctx)) return false;
 		Geometry g(ctx, *ctx.loop);
 		auto slices = m->selected();
 		if (slices.empty()) {
@@ -534,7 +550,7 @@ struct LoopPage : Page {
 
 	bool onContextMenu(const DisplayContext& ctx, Vec pos) override {
 		Spools* m = ctx.module;
-		if (!m || !ctx.loop || m->cropView || pos.y < kLaneT || pos.y >= kStripB) return false;
+		if (!m || !ctx.loop || m->cropView || optsView(ctx) || pos.y < kLaneT || pos.y >= kStripB) return false;
 		Geometry g(ctx, *ctx.loop);
 		if (pos.x < g.x0) return false;
 		auto l = ctx.loop;
@@ -551,6 +567,7 @@ struct LoopPage : Page {
 	bool onHoverScroll(const DisplayContext& ctx, Vec pos, const widget::Widget::HoverScrollEvent& e) override {
 		Spools* m = ctx.module;
 		if (!m || !ctx.loop || e.scrollDelta.y == 0 || m->cropView) return false;
+		if (optsView(ctx)) return pos.y >= kLaneT && opts->onHoverScroll(ctx, pos, e);
 		Geometry g(ctx, *ctx.loop);
 		float at = m->viewStart + (pos.x - g.x0) / (g.x1 - g.x0) * m->viewSpan;
 		float span = std::clamp(m->viewSpan * std::pow(0.85f, e.scrollDelta.y / 50.f), 0.002f, 1.f);
@@ -603,7 +620,8 @@ struct LoopPage : Page {
 		nvgStroke(ctx.vg);
 		button(ctx, modeRect(0), "EDIT", !playView(ctx));
 		button(ctx, modeRect(1), "PLAY", playView(ctx));
-		for (int i = 0; i < kSliceTabs; i++) button(ctx, tabRect(i), tabSpec(SliceTab(i)).name, int(t) == i);
+		for (int i = 0; i < kSliceTabs; i++) button(ctx, tabRect(i), tabSpec(SliceTab(i)).name, int(t) == i && !optsView(ctx));
+		button(ctx, tabRect(kSliceTabs), "OPTS", optsView(ctx));
 		// Pattern buttons: the shown pattern is filled, patterns with content are outlined, and while another is
 		// queued the one still playing is outlined in the second accent.
 		const math::Rect r0 = patRect(ctx, 0);
@@ -857,6 +875,7 @@ struct LoopPage : Page {
 		drawHeader(ctx);
 		if (module->cropView) return drawCrop(ctx);
 		drawTabs(ctx);
+		if (optsView(ctx)) return opts->draw(ctx);
 		drawLane(ctx);
 		drawStrip(ctx);
 		if (playView(ctx)) drawPads(ctx);

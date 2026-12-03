@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.17.6
+
+- **OPTS tab** (DESIGN §16.5): the shown pattern's options in four columns (drag, scroll, click for a list, double-click to reset), the operations COPY TO, CLEAR, REVERSE, ROTATE ◀ ▶ and SHUFFLE, and a step strip for each clip's CHANCE, ratchet RATE and REPEAT. Each change is one undo step.
+
 ## 2.17.5
 
 - **The panel is 48 HP** (DESIGN §16.1): RATCHET over RAT CV and REPEAT over REP CV join the knob columns after OFFSET; the display widens with the panel, and INDEX/GATE and the outputs move right. Patches keep their cables; the module needs 8 HP more room in the rack.

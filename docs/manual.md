@@ -85,7 +85,7 @@ From 2.14 Spools is a slice-pattern sequencer (DESIGN §15). Playback always run
 
 ### Pattern options
 
-Each pattern has its own options (DESIGN §16.3); the OPTS tab that edits them arrives in 2.17.6. The defaults play as before.
+Each pattern has its own options (DESIGN §16.3), set on the **OPTS** tab. The defaults play as before.
 
 - **Grid**: the step size, 1 bar, 1/2, 1/4, 1/8, 1/12, 1/16 (default), 1/24, 1/32 or 1/64.
 - **Start at**: when the pattern starts after a switch to it, from the Pattern knob, SLT/PAT, a pad or an end action: *now*, on the next 1/32, 1/16, 1/8, 1/4 or 1/2 bar, on the next 1, 2 or 4 bars, or at the *pattern end* (default). The incoming pattern's setting decides.
@@ -95,6 +95,16 @@ Each pattern has its own options (DESIGN §16.3); the OPTS tab that edits them a
 - **Step chance** multiplies every clip's own chance; a clip that doesn't fire leaves the previous one playing.
 - **Ratchets.** Each clip has a chance (0–100 %), a ratchet rate (×1, ×2, ×3, ×4, ×6 or ×8 hits per step) and a repeat count (1–16 hits, 1 = no ratchet). Each hit restarts the clip's slice and fires TRIG; the last hit plays on normally until the next clip. Hits that don't fit in the step run on into the following ones, until the next clip that fires. **RATCHET** (plus RAT CV, one position per volt) moves every clip's rate up or down the list, and **REPEAT** (plus REP CV, one hit per volt) adds to every count; both are read as a clip starts.
 - **Offsets** to PITCH (semitones, added), LENGTH (multiplied), OFFSET (added), MULT (steps, added) and RATE (octaves, added) apply while the pattern plays.
+
+### The OPTS tab
+
+**OPTS**, after CV B in the tab row, swaps the LOOP and PATTERN lanes for the shown pattern's options (it switches the display to EDIT).
+
+- **Settings**, in four columns: GRID, STEPS, START AT, START FROM; LOOP FROM, LOOP TO, LOOPS, STEP CHANCE; END, END CHANCE, ALT, MULT; PITCH, LENGTH, OFFSET, RATE. Drag a value up or down, scroll over it, or click it for a list. Double-click resets it. Values away from their default are drawn in the second accent.
+- **Operations** at the right: **COPY TO** (any pattern of any loaded slot), **CLEAR** (back to slice 1 on step 1, keeping the options), **REVERSE** (the clips' spans in reverse order), **ROTATE ◀ ▶** (one step, wrapping; step 1 keeps the clip that runs over it) and **SHUFFLE** (which slice sits on each clip step).
+- **Step strip** along the bottom: CHANCE, RATE and REPEAT for each clip, as bars with their values where there's room. Drag or scroll a bar to change it; double-click resets it. While the pattern plays, its current step is outlined.
+
+Every change is one undo step.
 
 ## Tail modes
 

@@ -53,3 +53,4 @@ struct Page {
 };
 
 std::unique_ptr<Page> makeLoopPage();
+std::unique_ptr<Page> makeOptsPage();  // the OPTS tab, drawn and run by the loop page

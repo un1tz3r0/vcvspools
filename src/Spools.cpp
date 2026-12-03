@@ -954,7 +954,7 @@ void Spools::dataFromJson(json_t* root) {
 	// Before 2.15 the tail mode was a panel selector.
 	json_t* tail = json_object_get(root, "tail");
 	tailMode = clamp(tail ? int(json_integer_value(tail)) : int(params[UNUSED_TAIL_PARAM].getValue()), 0, int(tailChoices().size()) - 1);
-	if (json_t* x = json_object_get(root, "sliceTab")) sliceTab = clamp(int(json_integer_value(x)), 0, 5);
+	if (json_t* x = json_object_get(root, "sliceTab")) sliceTab = clamp(int(json_integer_value(x)), 0, kSliceTabs);
 	if (json_t* x = json_object_get(root, "waveColour")) waveColour = clamp(int(json_integer_value(x)), 0, 1);
 	if (json_t* x = json_object_get(root, "folderEnd")) folderEnd = clamp(int(json_integer_value(x)), 0, int(FolderEnd::Walk));
 	if (json_t* x = json_object_get(root, "browseRoot")) browseRoot = json_string_value(x) ? json_string_value(x) : "";
