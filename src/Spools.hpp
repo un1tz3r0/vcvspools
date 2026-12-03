@@ -151,7 +151,7 @@ struct Spools : Module {
 	std::atomic<int> waveColour{0};  // 0 spectral, 1 per-slice palette
 	std::atomic<int> sliceTab{0};    // the display's parameter tab, spools::SliceTab
 	// Display state (UI thread).
-	int displayPage = 0;
+	int displayPage = 0;  // 0 EDIT, 1 PLAY (DESIGN §15.2)
 	float viewStart = 0, viewSpan = 1;  // visible part of the loop, as fractions of its length
 	bool cropView = false;              // LOOP page shows the whole source file with crop handles
 	std::vector<size_t> selection;      // sorted slice indices

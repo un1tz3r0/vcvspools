@@ -42,6 +42,16 @@ constexpr float kGrab = 4;        // px either side of a boundary that picks it 
 constexpr float kHandleBand = 10; // px at the bottom of the lane that hold the loop-point handles
 
 math::Rect tabRect(int i) { return math::Rect(Vec(kTabsX + kTabStep * float(i), kTabY), Vec(kTabW, kTabH)); }
+math::Rect modeRect(int i) { return math::Rect(Vec(kPad + 42 * float(i), kTabY), Vec(40, kTabH)); }  // EDIT, PLAY
+bool playView(const DisplayContext& ctx) { return ctx.module && ctx.module->displayPage == 1; }
+
+// Slot pads in PLAY mode: two rows of four below the strip.
+math::Rect padRect(const DisplayContext& ctx, int i) {
+	const float top = kRulerT, h = ctx.area.size.y - 6 - top, w = ctx.area.size.x - kPad - kLaneX;
+	const float pw = (w - 12) / 4, ph = (h - 4) / 2;
+	return math::Rect(Vec(kLaneX + float(i % 4) * (pw + 4), top + float(i / 4) * (ph + 4)), Vec(pw, ph));
+}
+
 math::Rect patRect(const DisplayContext& ctx, int i) {
 	return math::Rect(Vec(ctx.area.size.x - kPad - kPatStep * kPatterns + 3 + kPatStep * float(i), kTabY), Vec(kPatBtn, kTabH));
 }
@@ -271,8 +281,15 @@ struct LoopPage : Page {
 
 	bool onButton(const DisplayContext& ctx, Vec pos, const widget::Widget::ButtonEvent& e) override {
 		Spools* m = ctx.module;
-		if (m && !ctx.loop && e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT && !m->edit().loading) {
-			chooseFile(m);
+		if (m && !ctx.loop && e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT) {
+			if (playView(ctx) || (pos.y >= kTabY && pos.y < kTabY + kTabH)) {  // an empty slot: the mode switch and pads still work
+				for (int i = 0; i < 2; i++)
+					if (modeRect(i).contains(pos)) m->displayPage = i;
+				for (int i = 0; i < Spools::kSlots; i++)
+					if (playView(ctx) && padRect(ctx, i).contains(pos)) m->queueSlot(i);
+				if (pos.y < kRulerT && pos.y >= kTabY + kTabH && !m->edit().loading) chooseFile(m);
+			}
+			else if (!m->edit().loading) chooseFile(m);
 			return true;
 		}
 		if (!m || !ctx.loop || e.action != GLFW_PRESS) return false;
@@ -298,9 +315,19 @@ struct LoopPage : Page {
 				if (tabRect(i).contains(pos)) m->sliceTab = i;
 			for (int i = 0; i < kPatterns; i++)
 				if (patRect(ctx, i).contains(pos)) m->queuePattern(i);
+			for (int i = 0; i < 2; i++)
+				if (modeRect(i).contains(pos)) m->displayPage = i;
 			return true;
 		}
 		pressPos = pos;
+		if (pos.y >= kRulerT && playView(ctx)) {  // a pad queues its slot and opens it for editing
+			for (int i = 0; i < Spools::kSlots; i++)
+				if (padRect(ctx, i).contains(pos)) {
+					m->queueSlot(i);
+					m->selected().clear();
+				}
+			return true;
+		}
 		if (pos.y >= kRulerT && pos.x >= kLaneX) {
 			const Pattern p = shown(m, l);
 			const Steps st(ctx, p, m->gridSteps);
@@ -399,7 +426,7 @@ struct LoopPage : Page {
 			case Drag::Pick: {
 				const Pattern base = shown(m, l);
 				const Steps st(ctx, base, m->gridSteps);
-				ghost = pos.y >= kPatT - 4;
+				ghost = pos.y >= kPatT - 4 && !playView(ctx);
 				ghostDelete = false;
 				ghostStep = clamp(st.at(pos.x), 0, base.steps - 1);
 				ghostSlice = pickSlice;
@@ -569,6 +596,13 @@ struct LoopPage : Page {
 	void drawTabs(const DisplayContext& ctx) {
 		Spools* m = ctx.module;
 		const SliceTab t = tab(m);
+		nvgBeginPath(ctx.vg);
+		nvgRoundedRect(ctx.vg, kPad - 1.5f, kTabY - 1.5f, 85, kTabH + 3, 3);
+		nvgStrokeColor(ctx.vg, kEdge);
+		nvgStrokeWidth(ctx.vg, 1);
+		nvgStroke(ctx.vg);
+		button(ctx, modeRect(0), "EDIT", !playView(ctx));
+		button(ctx, modeRect(1), "PLAY", playView(ctx));
 		for (int i = 0; i < kSliceTabs; i++) button(ctx, tabRect(i), tabSpec(SliceTab(i)).name, int(t) == i);
 		// Pattern buttons: the shown pattern is filled, patterns with content are outlined, and while another is
 		// queued the one still playing is outlined in the second accent.
@@ -806,10 +840,17 @@ struct LoopPage : Page {
 		if (!loop) {
 			std::string msg = !module ? "SPOOLS" : module->edit().loading ? "LOADING..." : "CLICK TO LOAD A SAMPLE";
 			const float cx = (kPad + w - kPad) / 2;
-			ctx.text(cx, h / 2 - 4, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE, kTitle, kText, msg);
+			const bool pads = playView(ctx);
+			const float my = pads ? (kLaneT + kStripB) / 2 : h / 2 - 4;
+			if (module) msg = string::f("SLOT %d: ", module->editSlot + 1) + msg;
+			ctx.text(cx, my, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE, kTitle, kText, msg);
 			if (module) {
 				std::string err = module->getStatus();
-				if (!err.empty()) ctx.text(cx, h / 2 + 16, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE, kBody, kAccent, err);
+				if (!err.empty()) ctx.text(cx, my + 20, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE, kBody, kAccent, err);
+			}
+			if (module) {
+				drawTabs(ctx);
+				if (pads) drawPads(ctx);
 			}
 			return;
 		}
@@ -818,7 +859,62 @@ struct LoopPage : Page {
 		drawTabs(ctx);
 		drawLane(ctx);
 		drawStrip(ctx);
-		drawPattern(ctx);
+		if (playView(ctx)) drawPads(ctx);
+		else drawPattern(ctx);
+	}
+
+	// Eight slot pads: number, file name and a mini waveform. The playing pad is outlined and marked ▶ with its
+	// playhead; a queued pad has a dashed outline and NEXT; an empty one says so.
+	void drawPads(const DisplayContext& ctx) {
+		NVGcontext* vg = ctx.vg;
+		Spools* m = ctx.module;
+		const math::Rect all(padRect(ctx, 0).pos, padRect(ctx, 7).getBottomRight().minus(padRect(ctx, 0).pos));
+		gutter(ctx, all.pos.y, all.size.y, kAlt, "SLOTS");
+		const int playing = m->playSlot, queued = m->queuedSlot;
+		for (int i = 0; i < Spools::kSlots; i++) {
+			const math::Rect r = padRect(ctx, i);
+			Slot& slot = m->slots[i];
+			const auto l = slot.filled ? slot.loop() : nullptr;
+			const bool play = i == playing, next = i == queued;
+			nvgBeginPath(vg);
+			nvgRoundedRect(vg, r.pos.x, r.pos.y, r.size.x, r.size.y, 3);
+			nvgFillColor(vg, play ? kTab : kLane);
+			nvgFill(vg);
+			if (l) {
+				const float x0 = r.pos.x + 4, x1 = r.pos.x + r.size.x - 4, top = r.pos.y + 14, bottom = r.pos.y + r.size.y - 3;
+				const float mid = (top + bottom) / 2, amp = (bottom - top) / 2;
+				const double frames = double(l->audio->frames), per = frames / double(x1 - x0);
+				size_t si = 0;
+				for (float x = x0; x < x1; x += 1.f) {
+					const size_t f0 = size_t(double(x - x0) * per), f1 = std::max(f0 + 1, size_t(double(x + 1 - x0) * per));
+					while (si + 1 < l->slices.size() && l->slices[si + 1].start <= f0) si++;
+					column(ctx, *l, f0, f1, si, x, mid, amp, 0.8f);
+				}
+				if (play)
+					for (int c = 0; c < m->activeChannels; c++) {
+						const float pos = m->playheads[c];
+						if (pos < 0 || m->playingSlice[c] < 0) continue;
+						const float px = x0 + float(pos / frames) * (x1 - x0);
+						ctx.fillRect(px, top, 1.3f, bottom - top, nvgRGB(0xff, 0xff, 0xff));
+					}
+			}
+			else ctx.text(r.pos.x + r.size.x / 2, r.pos.y + r.size.y / 2 + 8, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE, 11, kFaint, "empty");
+			std::string name = l ? system::getStem(l->sourcePath.empty() ? slot.path : l->sourcePath) : "";
+			nvgSave(vg);
+			nvgIntersectScissor(vg, r.pos.x, r.pos.y, r.size.x - (play || next ? 34 : 4), 14);
+			ctx.text(r.pos.x + 5, r.pos.y + 11, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, 11, l ? kText : kFaint, string::f("%d %s", i + 1, name.c_str()));
+			nvgRestore(vg);
+			if (play || next) {
+				nvgBeginPath(vg);
+				nvgRoundedRect(vg, r.pos.x + 0.75f, r.pos.y + 0.75f, r.size.x - 1.5f, r.size.y - 1.5f, 3);
+				nvgStrokeColor(vg, play ? kOn : kAlt);
+				nvgStrokeWidth(vg, play ? 1.8f : 1.6f);
+				nvgStroke(vg);
+				if (play) triangle(vg, r.pos.x + r.size.x - 9, r.pos.y + 7, 4, 1, kOn);
+				else ctx.text(r.pos.x + r.size.x - 5, r.pos.y + 11, NVG_ALIGN_RIGHT | NVG_ALIGN_BASELINE, 11, kAlt, "NEXT");
+			}
+			if (i == m->editSlot) ctx.fillRect(r.pos.x + 5, r.pos.y + r.size.y - 3, r.size.x - 10, 2, kText);
+		}
 	}
 
 	void drawLane(const DisplayContext& ctx) {

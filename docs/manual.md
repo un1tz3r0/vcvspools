@@ -66,6 +66,10 @@ Below the strip, a step ruler and the **PATTERN** lane show the pattern being ed
 - **Pattern length**: drag the marker on the ruler.
 - Each clip shows the loop from its slice on to the next clip, so you see what will play. The white line is the playhead.
 
+### PLAY mode
+
+The **EDIT / PLAY** switch at the left of the tab row swaps the ruler and PATTERN lane for eight **slot pads** in two rows of four. Each pad shows its slot number, file name and the whole loop in miniature. The playing pad is outlined with ▶ and shows its playhead; a pad waiting for its launch point has a dashed outline and NEXT; an empty pad says *empty*. Click a pad to queue that slot (it starts at the point set in **Transport → Start a new slot**) and to open it for editing above; the edited slot is underlined. With an empty slot open, click the display to load a file into it.
+
 ## Playing patterns
 
 From 2.14 Spools is a slice-pattern sequencer (DESIGN §15). Playback always runs; RESET restarts the pattern at step 1.

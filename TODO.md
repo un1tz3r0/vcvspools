@@ -87,13 +87,13 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
   - [x] 2.15.2 40 HP NanoVG panel: six knob-over-jack columns, INDEX/GATE, the black output box, the PAT → INDEX normal line, light/dark
   - [x] 2.15.3 Outputs: PAT, TRIG, SLICE, CV A, CV B, END, L, R
 
-- [ ] **2.16 Display** (DESIGN §15.2, 15.5, 15.6)
+- [x] **2.16 Display** (DESIGN §15.2, 15.5, 15.6)
   - [x] 2.16.1 Display theme: accent hue tokens, twelve accents in the menu, dark display on both panels
   - [x] 2.16.2 Spectral colouring: 3-band energy per mip bin on the worker; per-slice palette option
   - [x] 2.16.3 File row: ◀ ▶ with end-of-folder modes (wrap, stop, walk the tree), browse root, file popup, LOAD
   - [x] 2.16.4 LOOP lane editing: split, merge, edge drag, mute, loop-point handles; parameter strip with its six tabs
   - [x] 2.16.5 PATTERN lane: drag a slice onto a step, move and delete clips, clip length drag, end marker, scrolling, pattern buttons, playheads
-  - [ ] 2.16.6 PLAY mode: EDIT/PLAY toggle, eight slot pads with previews, playing and queued states
+  - [x] 2.16.6 PLAY mode: EDIT/PLAY toggle, eight slot pads with previews, playing and queued states
 
 - [ ] **2.17 Docs and checks**
   - [ ] 2.17.1 Manual, README and panel screenshots for §15; legibility check at 100% zoom (DESIGN §8)

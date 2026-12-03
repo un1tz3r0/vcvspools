@@ -2,6 +2,11 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.16.6
+
+- **PLAY mode** (DESIGN §15.2): the EDIT/PLAY switch in the tab row swaps the PATTERN lane for eight slot pads with mini waveforms. Playing, queued (NEXT), edited and empty slots each look different; a click queues the slot and opens it for editing.
+- An empty slot can still be switched to PLAY and back, and its pads clicked.
+
 ## 2.16.5
 
 - **PATTERN lane** (DESIGN §15.2): drag a slice from the LOOP lane onto a step to place a clip; drag a clip sideways to move it or out of the lane to delete it; drag it vertically to set its length; drag the ruler's end marker to set the pattern length. Clips preview the audio they play, with tails hatched past the next clip, and the playhead runs along the lane.
