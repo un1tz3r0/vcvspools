@@ -100,7 +100,7 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
   - [x] 2.17.2 Pattern options and clip chance/rate/repeat in the model; patch JSON and sidecar v3
   - [x] 2.17.3 Engine: per-pattern grid, start quantize, Restart/Continue, OFFSET (from LOOP's ids), step loop and count, end actions with chance and alternate, step chance, per-pattern offsets
   - [x] 2.17.4 Ratchets: rate and repeat per clip, RATCHET/REPEAT knobs and CV
-  - [ ] 2.17.5 48 HP panel with the RATCHET and REPEAT columns
+  - [x] 2.17.5 48 HP panel with the RATCHET and REPEAT columns
   - [ ] 2.17.6 OPTS tab: settings, the step strip, and the pattern operations
 
 - [ ] **2.18 Docs and checks**

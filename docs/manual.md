@@ -27,10 +27,10 @@ While a clip is playing, a newly loaded loop waits for the end of the pattern. T
 
 ![Panel](images/s15-dark-edit.png)
 
-The panel is 40 HP and follows Rack's light or dark panel setting. (The picture is the approved mock; the display is redrawn to match it in 2.16.)
+The panel is 48 HP and follows Rack's light or dark panel setting. (The picture is the approved 40 HP mock; a new one comes with 2.18.)
 
 - **Display** across the top: the file row, the loop with its slices, and the slice parameters (DESIGN §15.2). It stays dark on both panel themes and takes its colours from one accent hue: right-click → **Display → Colour** offers the twelve hues of the colour wheel, red by default. The waveform is coloured by its spectrum: red where it is mostly bass (below 250 Hz), green for the mids and blue for the highs (above 4 kHz), mixed in proportion. **Display → Waveform → Per-slice palette** colours whole slices from four hues around the accent instead.
-- **Six knob columns**, each knob above its jack: RATE over CLOCK, MULT over RESET, PATTERN over SLT/PAT, LENGTH over LEN CV, PITCH over V/OCT, and OFFSET over OFS CV.
+- **Eight knob columns**, each knob above its jack: RATE over CLOCK, MULT over RESET, PATTERN over SLT/PAT, LENGTH over LEN CV, PITCH over V/OCT, OFFSET over OFS CV, RATCHET over RAT CV, and REPEAT over REP CV.
 - **INDEX** above **GATE**, beside the columns.
 - **Outputs** in the black box: PAT, TRIG, CV A and CV B on top; L, R, SLICE and END below. The dotted line from PAT to INDEX shows the normal, and disappears when INDEX is patched.
 
@@ -93,7 +93,7 @@ Each pattern has its own options (DESIGN §16.3); the OPTS tab that edits them a
 - **Loop**: a step range and a count. Play runs from step 1; at the end of the range it jumps back to the range's start until the range has played *count* times (or forever at ∞), then plays on to the end.
 - **End action**: at the pattern end, *repeat* (default), go to the *next*, *previous*, *first* or a *random* pattern with clips, go to *pattern 1–8*, or *stop* (silence until RESET or a new pattern). It fires with the **end chance**; otherwise the **alternate action** fires. A pattern queued from the knob, SLT/PAT or a pad wins over the end action.
 - **Step chance** multiplies every clip's own chance; a clip that doesn't fire leaves the previous one playing.
-- **Ratchets.** Each clip has a chance (0–100 %), a ratchet rate (×1, ×2, ×3, ×4, ×6 or ×8 hits per step) and a repeat count (1–16 hits, 1 = no ratchet). Each hit restarts the clip's slice and fires TRIG; the last hit plays on normally until the next clip. Hits that don't fit in the step run on into the following ones, until the next clip that fires. **RATCHET** (plus RAT CV, one position per volt) moves every clip's rate up or down the list, and **REPEAT** (plus REP CV, one hit per volt) adds to every count; both are read as a clip starts. The knobs arrive on the panel in 2.17.5.
+- **Ratchets.** Each clip has a chance (0–100 %), a ratchet rate (×1, ×2, ×3, ×4, ×6 or ×8 hits per step) and a repeat count (1–16 hits, 1 = no ratchet). Each hit restarts the clip's slice and fires TRIG; the last hit plays on normally until the next clip. Hits that don't fit in the step run on into the following ones, until the next clip that fires. **RATCHET** (plus RAT CV, one position per volt) moves every clip's rate up or down the list, and **REPEAT** (plus REP CV, one hit per volt) adds to every count; both are read as a clip starts.
 - **Offsets** to PITCH (semitones, added), LENGTH (multiplied), OFFSET (added), MULT (steps, added) and RATE (octaves, added) apply while the pattern plays.
 
 ## Tail modes

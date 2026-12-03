@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.17.5
+
+- **The panel is 48 HP** (DESIGN §16.1): RATCHET over RAT CV and REPEAT over REP CV join the knob columns after OFFSET; the display widens with the panel, and INDEX/GATE and the outputs move right. Patches keep their cables; the module needs 8 HP more room in the rack.
+
 ## 2.17.4
 
 - **Ratchets** (DESIGN §16.4): a clip with a repeat count above 1 hits that many times at its rate (×1–×8 per step), each hit restarting its slice and firing TRIG, the last playing on to the next clip. Hits run on past the step until the next clip fires.
