@@ -26,9 +26,9 @@ Setting paramChoice(const char* group, std::string name, Spools* m, int id, std:
 
 std::vector<Setting> moduleSettings(Spools* m) {
 	std::vector<Setting> s;
-	std::vector<std::string> loops = {"∞"};
-	for (int i = 1; i <= 16; i++) loops.push_back(std::to_string(i));
-	s.push_back(paramChoice("Playback", "Loop count", m, Spools::LOOP_COUNT_PARAM, loops));
+	std::vector<std::string> tails;
+	for (auto& t : tailChoices()) tails.push_back(t.name);
+	s.push_back({"Playback", "Tail", tails, [=] { return size_t(m->tailMode.load()); }, [=](size_t i) { m->tailMode = int(i); }});
 	s.push_back({"Playback", "Retrigger", {"Each slice", "Each note"},
 		[=] { return size_t(m->retriggerPerNote.load()); }, [=](size_t i) { m->retriggerPerNote = i == 1; }});
 	std::vector<std::string> pct = {"0%", "25%", "50%", "75%", "100%"};
@@ -40,6 +40,7 @@ std::vector<Setting> moduleSettings(Spools* m) {
 		{0, 0.002f, 0.005f, 0.01f, 0.02f, 0.05f, 0.1f}, [=] { return m->loopXfade.load(); }, [=](float v) { m->loopXfade = v; }));
 
 	auto reslice = [=] { m->reslice(); };
+	s.push_back(paramChoice("Slicing", "Slice on load", m, Spools::SLICE_PARAM, static_cast<SwitchQuantity*>(m->paramQuantities[Spools::SLICE_PARAM])->labels));
 	s.push_back(choice<float>("Slicing", "Sensitivity", pct, frac,
 		[=] { return m->slicing.sensitivity; }, [=](float v) { m->slicing.sensitivity = v; reslice(); }));
 	s.push_back(choice<float>("Slicing", "Grid snap", pct, frac,
@@ -55,10 +56,6 @@ std::vector<Setting> moduleSettings(Spools* m) {
 	std::vector<float> beats = {0};
 	for (int b : {2, 3, 4, 5, 6, 7, 8, 12, 16}) { bars.push_back(string::f("%d beats", b)); beats.push_back(float(b)); }
 	s.push_back(choice<float>("Transport", "Bar length", bars, beats, [=] { return m->barBeats.load(); }, [=](float v) { m->barBeats = v; }));
-	std::vector<std::string> cycles = {"∞"};
-	std::vector<int> counts = {0};
-	for (int n : {1, 2, 4, 8, 16, 32, 64}) { cycles.push_back(string::f("%d bar%s", n, n == 1 ? "" : "s")); counts.push_back(n); }
-	s.push_back(choice<int>("Transport", "Bars per cycle", cycles, counts, [=] { return m->barsPerCycle.load(); }, [=](int v) { m->barsPerCycle = v; }));
 
 	s.push_back({"Engine", "Quality", {"Best", "Eco"}, [=] { return size_t(m->eco.load()); }, [=](size_t i) { m->eco = i == 1; }});
 	s.push_back({"Engine", "Embed audio", {"Off", "On"}, [=] { return size_t(m->embedAudio.load()); }, [=](size_t i) { m->embedAudio = i == 1; }});

@@ -2,6 +2,13 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.15.1
+
+- Removed the §14 controls (DESIGN §15.9): the MODE, DIR and FILTER selectors, the START, LENGTH, DECAY, CUTOFF, RES and LEVEL knobs with their CV amounts and jacks, RUN, and the Loop count and Bars per cycle settings. Cables to removed jacks are dropped from old patches.
+- **TAIL** and **SLICE** move to the menu: Playback → Tail and Slicing → Slice on load. Old patches keep their setting.
+- **V/OCT** is now the pitch input, added to PITCH.
+- **END** takes over the EOC jack's id, so old EOC cables carry on as end-of-pattern.
+
 ## 2.14.6
 
 - Sidecar files are now version 2 and carry the loop's patterns, so a file's chops follow it into other patches. Version 1 sidecars still load.

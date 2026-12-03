@@ -12,80 +12,44 @@ const std::vector<TailChoice>& tailChoices() {
 	return choices;
 }
 
-static std::vector<std::string> tailNames() {
-	std::vector<std::string> names;
-	for (auto& t : tailChoices()) names.push_back(t.name);
-	return names;
-}
-
-// SLICE selector positions: OFF, AUTO (onsets), then grids of 1/4 .. 1/32.
+// Slice-on-load choices: off, onsets, then grids of 1/4 .. 1/32.
 static const std::vector<std::string> kSliceLabels = {"Off", "Auto (onsets)", "1/4", "1/8", "1/16", "1/32"};
 static const double kSliceGrid[] = {0, 0, 1, 0.5, 0.25, 0.125};
 
-// DECAY knob 0..1, shown as the time to silence.
-struct DecayQuantity : ParamQuantity {
-	std::string getDisplayValueString() override {
-		const float v = getValue();
-		if (v >= 1.f) return "Full";
-		const float s = decayEnvelope(v).d;
-		return s < 1.f ? string::f("%.0f ms", s * 1000.f) : string::f("%.2f s", s);
-	}
-};
-
 Spools::Spools() {
 	config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
-	configParam(START_PARAM, 0.f, 1.f, 0.f, "Start slice", "%", 0.f, 100.f);
-	configParam(LENGTH_PARAM, 1.f, 64.f, 1.f, "Length", " slices")->snapEnabled = true;
 	configParam(PITCH_PARAM, -24.f, 24.f, 0.f, "Pitch", " st");
-	configParam(VOLUME_PARAM, 0.f, 2.f, 1.f, "Level", " dB", -10.f, 20.f);
-	configParam<DecayQuantity>(DECAY_PARAM, 0.f, 1.f, 1.f, "Decay");
-	configSwitch(FILTER_TYPE_PARAM, 0.f, 3.f, 0.f, "Filter", {"Off", "Low-pass", "Band-pass", "High-pass"});
-	configParam(CUTOFF_PARAM, -4.f, 6.f, 6.f, "Cutoff", " Hz", 2.f, 261.6256f);
-	configParam(RES_PARAM, 0.f, 1.f, 0.f, "Resonance", "%", 0.f, 100.f);
-	configSwitch(MODE_PARAM, 0.f, 1.f, 0.f, "Mode", {"Note", "Loop"});
-	configSwitch(TAIL_PARAM, 0.f, float(tailChoices().size() - 1), 0.f, "Tail", tailNames());
-	configSwitch(DIRECTION_PARAM, 0.f, 3.f, 0.f, "Direction", {"Forward", "Reverse", "Ping-pong", "Random"});
 	configSwitch(SLICE_PARAM, 0.f, float(kSliceLabels.size() - 1), 1.f, "Slice on load", kSliceLabels);
-	configParam(LOOP_COUNT_PARAM, 0.f, 16.f, 0.f, "Loop count (0 = forever)")->snapEnabled = true;
 	configParam(RATE_PARAM, 40.f, 300.f, 120.f, "Rate", " BPM");
 	configSwitch(MULT_PARAM, 0.f, float(kMultSteps - 1), 3.f, "Multiplier", {"×1/8", "×1/4", "×1/2", "×1", "×2", "×4", "×8"});
 	configSwitch(PATTERN_PARAM, 0.f, float(kPatterns - 1), 0.f, "Pattern", {"1", "2", "3", "4", "5", "6", "7", "8"});
 	configParam(STEP_LENGTH_PARAM, Pattern::kMinLength, Pattern::kMaxLength, 1.f, "Step length", "×");
 	configParam(LOOP_PARAM, -1.f, 1.f, 0.f, "Loop window offset", "%", 0.f, 100.f);
-	struct { int att, knob; } atts[] = {{START_ATT_PARAM, START_PARAM}, {LENGTH_ATT_PARAM, LENGTH_PARAM}, {PITCH_ATT_PARAM, PITCH_PARAM},
-		{DECAY_ATT_PARAM, DECAY_PARAM}, {CUTOFF_ATT_PARAM, CUTOFF_PARAM}, {RES_ATT_PARAM, RES_PARAM}, {VOLUME_ATT_PARAM, VOLUME_PARAM}};
-	for (auto a : atts) configParam(a.att, -1.f, 1.f, 0.f, paramQuantities[a.knob]->name + " CV amount", "%", 0.f, 100.f);
 	for (int id = 0; id < PARAMS_LEN; id++)
 		if (!paramQuantities[id] || paramQuantities[id]->name.empty()) {
 			configParam(id, 0.f, 1.f, 0.f, "Unused");
 			paramQuantities[id]->randomizeEnabled = false;
 		}
 
-	configInput(VOCT_INPUT, "Slice offset (1 V/oct, C4 = start slice)");
-	configInput(GATE_INPUT, "Gate / trigger");
+	configInput(VOCT_INPUT, "Pitch (1 V/oct)");
+	configInput(GATE_INPUT, "Gate / trigger; unpatched: the pattern's steps");
 	configInput(CLOCK_INPUT, "Clock");
-	configInput(RESET_INPUT, "Reset (trigger: restart at the start slice on the next clock)");
-	configInput(RUN_INPUT, "Run (gate; unpatched = always running)");
-	configInput(START_INPUT, "Start slice CV");
-	configInput(LENGTH_INPUT, "Length CV");
-	configInput(PITCH_INPUT, "Pitch CV (1 V/oct)");
-	configInput(DECAY_INPUT, "Decay CV (10 V = full range)");
-	configInput(CUTOFF_INPUT, "Cutoff CV (1 V/oct at 100%)");
-	configInput(RES_INPUT, "Resonance CV (10 V = 100%)");
-	configInput(VOLUME_INPUT, "Level CV");
+	configInput(RESET_INPUT, "Reset (trigger: back to step 1)");
 	configInput(INDEX_INPUT, "Slice index (1 V/oct, C4 = slice 1); unpatched: PAT");
 	configInput(SLOT_PATTERN_INPUT, "Slot (octaves) and pattern (semitones), 1 V/oct from C4");
 	configInput(STEP_LENGTH_INPUT, "Step length CV (1 V = 1.0)");
 	configInput(LOOP_INPUT, "Loop window CV (1 V = 20%)");
+	for (int id = 0; id < INPUTS_LEN; id++)
+		if (!inputInfos[id]) configInput(id, "Unused");
 	configOutput(LEFT_OUTPUT, "Left");
 	configOutput(RIGHT_OUTPUT, "Right");
-	configOutput(SLICE_OUTPUT, "Slice index (1/12 V per slice)");
+	configOutput(SLICE_OUTPUT, "Playing slice index (1 V/oct, C4 = slice 1)");
 	configOutput(TRIG_OUTPUT, "Slice start trigger");
-	configOutput(EOC_OUTPUT, "End of pattern");
+	configOutput(END_OUTPUT, "End of pattern");
 	configOutput(PAT_OUTPUT, "Pattern slice index (1 V/oct, C4 = slice 1)");
 	configOutput(CV_A_OUTPUT, "Playing slice's CV A");
 	configOutput(CV_B_OUTPUT, "Playing slice's CV B");
-	configOutput(END_OUTPUT, "End of pattern");
+	configOutput(UNUSED_END_OUTPUT, "Unused");
 	for (int c = 0; c < kMaxVoices; c++) { playingSlice[c] = -1; playheads[c] = -1.f; }
 	paramDivider.setDivision(32);
 	paramDivider.clock = 31;  // read the knobs on the first sample
@@ -426,7 +390,7 @@ void Spools::onReset(const ResetEvent& e) {
 	transientPreserve = 1;
 	stretchTail = 1;
 	barBeats = 0;
-	barsPerCycle = 0;
+	tailMode = 0;
 	gridSteps = 16;
 	launchAt = 0;
 	slicing = {};
@@ -502,7 +466,6 @@ void Spools::process(const ProcessArgs& args) {
 	if (!l) {
 		for (int id = 0; id < OUTPUTS_LEN; id++) outputs[id].setVoltage(0.f);
 		outputs[END_OUTPUT].setVoltage(endPulse.process(args.sampleTime) ? 10.f : 0.f);
-		outputs[EOC_OUTPUT].setVoltage(outputs[END_OUTPUT].getVoltage());
 		patternVoices.reset();
 		internalDelay = -1;
 		for (int v = 0; v < PatternVoices::kVoices; v++) { playheads[v] = -1.f; playingSlice[v] = -1; }
@@ -540,23 +503,18 @@ void Spools::process(const ProcessArgs& args) {
 
 	if (paramDivider.process()) {  // knob-only values change slowly
 		VoiceParams& g = globalParams;
-		g.tail = tailChoices()[std::min(size_t(params[TAIL_PARAM].getValue()), tailChoices().size() - 1)].mode;
+		g.tail = tailChoices()[std::min(size_t(tailMode.load()), tailChoices().size() - 1)].mode;
 		g.quality = eco ? &SincTable::eco() : &SincTable::hq();
-		static const FilterType filters[] = {FilterType::Off, FilterType::LP24, FilterType::BP12, FilterType::HP12};
-		g.filter = filters[clamp(int(params[FILTER_TYPE_PARAM].getValue()), 0, 3)];
+		g.filter = FilterType::Off;
 		g.retriggerPerNote = retriggerPerNote;
 		g.loopXfade = loopXfade;
 		g.transientPreserve = transientPreserve;
 		g.stretchTail = stretchTail;
 	}
-	auto cv = [&](int input, int att) { return inputs[input].getVoltage() * params[att].getValue(); };
 	VoiceParams vp = globalParams;
-	vp.pitch = knob(PITCH_PARAM) + cv(PITCH_INPUT, PITCH_ATT_PARAM) * 12.f;
-	const float vol = std::max(0.f, knob(VOLUME_PARAM) + cv(VOLUME_INPUT, VOLUME_ATT_PARAM) * 0.2f);
-	vp.gain = 20.f * std::log10(std::max(vol, 1e-5f));
-	vp.cutoff = knob(CUTOFF_PARAM) + cv(CUTOFF_INPUT, CUTOFF_ATT_PARAM);
-	vp.res = clamp(knob(RES_PARAM) + cv(RES_INPUT, RES_ATT_PARAM) * 0.1f, 0.f, 1.f);
-	vp.decay = clamp(knob(DECAY_PARAM) + cv(DECAY_INPUT, DECAY_ATT_PARAM) * 0.1f, 0.f, 1.f);
+	vp.pitch = knob(PITCH_PARAM) + inputs[VOCT_INPUT].getVoltage() * 12.f;
+	vp.gain = 0.f;
+	vp.decay = 1.f;
 
 	const VoiceOut o = patternVoices.process(patternBeat, timebase.beatPeriod() / mult, *l, vp, args.sampleRate);
 	if (o.trig) trigPulse.trigger(1e-3f);
@@ -569,7 +527,6 @@ void Spools::process(const ProcessArgs& args) {
 	outputs[PAT_OUTPUT].setVoltage(semitonesToVolts(internalSlice));
 	outputs[TRIG_OUTPUT].setVoltage(trig ? 10.f : 0.f);
 	outputs[END_OUTPUT].setVoltage(end ? 10.f : 0.f);
-	outputs[EOC_OUTPUT].setVoltage(end ? 10.f : 0.f);
 	outputs[CV_A_OUTPUT].setVoltage(clamp(sp.cvA, -10.f, 10.f));
 	outputs[CV_B_OUTPUT].setVoltage(clamp(sp.cvB, -10.f, 10.f));
 	for (int v = 0; v < PatternVoices::kVoices; v++) {
@@ -692,7 +649,7 @@ json_t* Spools::dataToJson() {
 	json_object_set_new(root, "transientPreserve", json_real(transientPreserve));
 	json_object_set_new(root, "stretchTail", json_real(stretchTail));
 	json_object_set_new(root, "barBeats", json_real(barBeats));
-	json_object_set_new(root, "barsPerCycle", json_integer(barsPerCycle));
+	json_object_set_new(root, "tail", json_integer(tailMode));
 	json_object_set_new(root, "gridSteps", json_integer(gridSteps));
 	json_object_set_new(root, "launchAt", json_integer(launchAt));
 	json_object_set_new(root, "displayPage", json_integer(displayPage));
@@ -813,11 +770,11 @@ void Spools::dataFromJson(json_t* root) {
 	if (json_t* x = json_object_get(root, "displayPage")) displayPage = int(json_integer_value(x));
 	if (json_t* x = json_object_get(root, "viewSpan")) viewSpan = clamp(float(json_number_value(x)), 0.001f, 1.f);
 	if (json_t* x = json_object_get(root, "viewStart")) viewStart = clamp(float(json_number_value(x)), 0.f, 1.f - viewSpan);
-	// Before 2.12 the mode was a setting rather than a panel selector.
-	if (json_t* x = json_object_get(root, "mode")) params[MODE_PARAM].setValue(json_integer_value(x) == kLoopMode ? 1.f : 0.f);
+	// Before 2.15 the tail mode was a panel selector.
+	json_t* tail = json_object_get(root, "tail");
+	tailMode = clamp(tail ? int(json_integer_value(tail)) : int(params[UNUSED_TAIL_PARAM].getValue()), 0, int(tailChoices().size()) - 1);
 	if (json_t* x = json_object_get(root, "launchAt")) launchAt = clamp(int(json_integer_value(x)), 0, int(LaunchAt::Now));
 	if (json_t* x = json_object_get(root, "gridSteps")) gridSteps = clamp(int(json_integer_value(x)), 1, 64);
-	if (json_t* x = json_object_get(root, "barsPerCycle")) barsPerCycle = clamp(int(json_integer_value(x)), 0, 64);
 	if (json_t* js = json_object_get(root, "slicing")) {
 		slicing.mode = SliceMode(clamp(int(json_integer_value(json_object_get(js, "mode"))), 0, 2));
 		if (json_t* x = json_object_get(js, "gridBeats")) slicing.gridBeats = std::min(std::max(json_number_value(x), 1.0 / 64), 4.0);

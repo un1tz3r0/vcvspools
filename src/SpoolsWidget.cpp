@@ -168,12 +168,6 @@ struct SliceKnob : TBase {
 	}
 };
 
-bool editsSlices(int id) {
-	for (int p : {Spools::PITCH_PARAM, Spools::DECAY_PARAM, Spools::VOLUME_PARAM, Spools::CUTOFF_PARAM, Spools::RES_PARAM})
-		if (p == id) return true;
-	return false;
-}
-
 void chooseFile(Spools* module) {
 	auto l = module->loop();
 	std::string dir = l && !l->sourcePath.empty() ? system::getDirectory(l->sourcePath) : "";
@@ -277,47 +271,21 @@ struct SpoolsWidget : ModuleWidget {
 		labels->box.size = box.size;
 		using S = Spools;
 
-		const int selectors[kSelectors] = {S::MODE_PARAM, S::TAIL_PARAM, S::DIRECTION_PARAM, S::SLICE_PARAM, S::FILTER_TYPE_PARAM};
-		const char* selectorNames[kSelectors] = {"MODE", "TAIL", "DIR", "SLICE", "FILTER"};
-		for (int i = 0; i < kSelectors; i++) {
-			auto* k = createParamCentered<PastelKnob>(Vec(kSelX, selY(i)), module, selectors[i]);
-			k->setRadius(kSelRadius);
-			k->box.pos = Vec(kSelX, selY(i)).minus(k->box.size.div(2));
-			addParam(k);
-			labels->labels.push_back({kSelLabelX, selY(i) - 4, selectorNames[i], NVG_ALIGN_RIGHT});
-		}
-
-		struct Column { int param, att, input; const char* label; };
-		const Column cols[kKnobs] = {
-			{S::START_PARAM, S::START_ATT_PARAM, S::START_INPUT, "START"},
-			{S::LENGTH_PARAM, S::LENGTH_ATT_PARAM, S::LENGTH_INPUT, "LENGTH"},
-			{S::PITCH_PARAM, S::PITCH_ATT_PARAM, S::PITCH_INPUT, "PITCH"},
-			{S::DECAY_PARAM, S::DECAY_ATT_PARAM, S::DECAY_INPUT, "DECAY"},
-			{S::CUTOFF_PARAM, S::CUTOFF_ATT_PARAM, S::CUTOFF_INPUT, "CUTOFF"},
-			{S::RES_PARAM, S::RES_ATT_PARAM, S::RES_INPUT, "RES"},
-			{S::VOLUME_PARAM, S::VOLUME_ATT_PARAM, S::VOLUME_INPUT, "LEVEL"},
-		};
-		for (int i = 0; i < kKnobs; i++) {
-			const Vec at(knobX(i), kKnobY);
-			PastelKnob* k = editsSlices(cols[i].param) ? createParamCentered<SliceKnob<PastelKnob>>(at, module, cols[i].param)
-				: createParamCentered<PastelKnob>(at, module, cols[i].param);
-			k->cap = accent(i).cap;
-			addParam(k);
-			labels->labels.push_back({knobX(i), kKnobLabelY, cols[i].label});
-			addParam(createParamCentered<Trimpot>(Vec(knobX(i) - 13, kCvY), module, cols[i].att));
-			addInput(createInputCentered<ThemedPJ301MPort>(Vec(knobX(i) + 11, kCvY), module, cols[i].input));
-		}
+		auto* pitch = createParamCentered<SliceKnob<PastelKnob>>(Vec(knobX(2), kKnobY), module, S::PITCH_PARAM);
+		pitch->cap = accent(2).cap;
+		addParam(pitch);
+		labels->labels.push_back({knobX(2), kKnobLabelY, "PITCH"});
 
 		const struct { int id; const char* label; Vec at; } ins[] = {
 			{S::VOCT_INPUT, "V/OCT", Vec(40, 240)}, {S::GATE_INPUT, "GATE", Vec(40, 286)},
-			{S::CLOCK_INPUT, "CLOCK", Vec(30, kBottomY)}, {S::RESET_INPUT, "RESET", Vec(74, kBottomY)}, {S::RUN_INPUT, "RUN", Vec(118, kBottomY)},
+			{S::CLOCK_INPUT, "CLOCK", Vec(30, kBottomY)}, {S::RESET_INPUT, "RESET", Vec(74, kBottomY)},
 		};
 		for (auto& in : ins) {
 			addInput(createInputCentered<ThemedPJ301MPort>(in.at, module, in.id));
 			labels->labels.push_back({in.at.x, in.at.y - 20, in.label});
 		}
-		const int outs[] = {S::LEFT_OUTPUT, S::RIGHT_OUTPUT, S::TRIG_OUTPUT, S::SLICE_OUTPUT, S::EOC_OUTPUT};
-		const char* outLabels[] = {"L", "R", "TRIG", "SLICE", "EOC"};
+		const int outs[] = {S::LEFT_OUTPUT, S::RIGHT_OUTPUT, S::TRIG_OUTPUT, S::SLICE_OUTPUT, S::END_OUTPUT};
+		const char* outLabels[] = {"L", "R", "TRIG", "SLICE", "END"};
 		for (int i = 0; i < 5; i++) {
 			const float x = kOutBoxL + 30 + (kOutBoxR - kOutBoxL - 60) / 4 * float(i);
 			addOutput(createOutputCentered<ThemedPJ301MPort>(Vec(x, kBottomY), module, outs[i]));

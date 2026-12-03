@@ -9,7 +9,7 @@ using namespace theme;
 
 namespace {
 
-constexpr float kFooter = 34;  // slice numbers, then the knob value row
+constexpr float kFooter = 16;  // slice numbers
 
 NVGcolor withAlpha(NVGcolor c, float a) { c.a = a; return c; }
 
@@ -20,7 +20,7 @@ struct Geometry {
 	Geometry(const DisplayContext& ctx, const Loop& l) {
 		top = kHeader + 4;
 		bottom = ctx.area.size.y - kFooter;
-		x0 = layout::kGutter;
+		x0 = kPad;
 		x1 = ctx.area.size.x - kPad;
 		frames = double(l.audio->frames);
 		viewSpan = ctx.module ? ctx.module->viewSpan : 1;
@@ -113,7 +113,7 @@ struct LoopPage : Page {
 		const WaveformMips& mips = mipsOf(l);
 		const float ax = ctx.area.pos.x, ay = ctx.area.pos.y, h = ctx.area.size.y;
 		const float top = ay + kHeader + 4, bottom = ay + h - kFooter, mid = (top + bottom) / 2, amp = (bottom - top) / 2 - 2;
-		const float x0 = ax + layout::kGutter, x1 = ax + ctx.area.size.x - kPad;
+		const float x0 = ax + kPad, x1 = ax + ctx.area.size.x - kPad;
 		auto fx = [&](double f) { return x0 + float(f / double(src.frames)) * (x1 - x0); };
 		const Range c = shownCrop(l);
 
@@ -141,13 +141,13 @@ struct LoopPage : Page {
 	}
 
 	double sourceFrame(const DisplayContext& ctx, const Loop& l, float px) const {
-		const float x0 = layout::kGutter, x1 = ctx.area.size.x - kPad;
+		const float x0 = kPad, x1 = ctx.area.size.x - kPad;
 		return std::clamp(double(px - x0) / (x1 - x0), 0.0, 1.0) * double(l.source->frames);
 	}
 
 	bool cropButtonPress(const DisplayContext& ctx, Vec pos) {
 		const Loop& l = *ctx.loop;
-		const float x0 = layout::kGutter, x1 = ctx.area.size.x - kPad;
+		const float x0 = kPad, x1 = ctx.area.size.x - kPad;
 		auto fx = [&](double f) { return x0 + float(f / double(l.source->frames)) * (x1 - x0); };
 		cropPreview = l.crop;
 		const double f = sourceFrame(ctx, l, pos.x);
@@ -347,62 +347,15 @@ struct LoopPage : Page {
 		nvgStroke(vg);
 	}
 
-	// The knob values as the LCD's bottom row shows them, one per knob column (DESIGN §14.1).
-	static std::string knobValue(Spools* m, const Loop* l, int knob) {
-		auto v = [&](int id) { return m->params[id].getValue(); };
-		switch (knob) {
-			case 0: {
-				int r0 = 0, rn = 1;
-				if (l) region(m, *l, r0, rn);
-				return string::f("%d", r0 + int(std::lround(clamp(v(Spools::START_PARAM), 0.f, 1.f) * float(rn - 1))) + 1);
-			}
-			case 1: return string::f("%d", int(v(Spools::LENGTH_PARAM)));
-			case 2: return string::f("%+.1f", v(Spools::PITCH_PARAM));
-			case 3: {
-				if (v(Spools::DECAY_PARAM) >= 1.f) return "FULL";
-				const float s = decayEnvelope(v(Spools::DECAY_PARAM)).d;
-				return s < 1.f ? string::f("%.0fms", s * 1000.f) : string::f("%.2fs", s);
-			}
-			case 4: {
-				const float hz = 261.6256f * std::exp2(v(Spools::CUTOFF_PARAM));
-				return hz >= 1000.f ? string::f("%.1fk", hz / 1000.f) : string::f("%.0f", hz);
-			}
-			case 5: return string::f("%.2f", v(Spools::RES_PARAM));
-			default: {
-				const float g = v(Spools::VOLUME_PARAM);
-				return g < 0.001f ? "-inf" : string::f("%+.0fdB", 20.f * std::log10(g));
-			}
-		}
-	}
-
-	// Gutter (selector values at the ends of their leader lines) and the knob value row.
+	// The rule under the header.
 	static void drawFrame(const DisplayContext& ctx) {
 		NVGcontext* vg = ctx.vg;
-		const float w = ctx.area.size.x, h = ctx.area.size.y, gx = layout::kGutter - 4;
-		const math::Rect scr = layout::screen();
 		nvgBeginPath(vg);
-		nvgMoveTo(vg, gx + 0.5f, kHeader + 4);
-		nvgLineTo(vg, gx + 0.5f, h - kFooter + 14);
 		nvgMoveTo(vg, kPad, kHeader + 0.5f);
-		nvgLineTo(vg, w - kPad, kHeader + 0.5f);
-		nvgMoveTo(vg, gx, h - 20.5f);
-		nvgLineTo(vg, w - kPad, h - 20.5f);
+		nvgLineTo(vg, ctx.area.size.x - kPad, kHeader + 0.5f);
 		nvgStrokeColor(vg, nvgRGBA(0xff, 0xff, 0xff, 0x28));
 		nvgStrokeWidth(vg, 1);
 		nvgStroke(vg);
-		Spools* m = ctx.module;
-		static const std::vector<std::vector<std::string>> names = {
-			{"NOTE", "LOOP"}, {"RING", "CUT", "LOOP", "STRETCH"}, {"FWD", "REV", "PING", "RAND"},
-			{"OFF", "AUTO", "1/4", "1/8", "1/16", "1/32"}, {"OFF", "LP", "BP", "HP"}};
-		static const int ids[] = {Spools::MODE_PARAM, Spools::TAIL_PARAM, Spools::DIRECTION_PARAM, Spools::SLICE_PARAM, Spools::FILTER_TYPE_PARAM};
-		for (int i = 0; i < layout::kSelectors; i++) {
-			const size_t k = m ? size_t(clamp(int(m->params[ids[i]].getValue()), 0, int(names[i].size()) - 1)) : 0;
-			ctx.text(kPad, layout::selY(i) + 2 - scr.pos.y + 5, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, kReadout, kAccent, names[i][k]);
-		}
-		if (!m) return;
-		for (int i = 0; i < layout::kKnobs; i++)
-			ctx.text(layout::knobX(i) - scr.pos.x, h - 6, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE, kReadout, layout::accent(i).text,
-				knobValue(m, ctx.loop.get(), i));
 	}
 
 	void drawHeader(const DisplayContext& ctx) {
@@ -476,7 +429,7 @@ struct LoopPage : Page {
 		drawFrame(ctx);
 		if (!loop) {
 			std::string msg = !module ? "SPOOLS" : module->edit().loading ? "LOADING..." : "RIGHT-CLICK > LOAD SAMPLE";
-			const float cx = (layout::kGutter + w - kPad) / 2;
+			const float cx = (kPad + w - kPad) / 2;
 			ctx.text(cx, h / 2 - 4, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE, kTitle, kText, msg);
 			if (module) {
 				std::string err = module->getStatus();
