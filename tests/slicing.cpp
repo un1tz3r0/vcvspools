@@ -73,3 +73,13 @@ TEST_CASE("autoSlice detects tempo for plain loops and caches the analysis") {
 	CHECK(g->bpm == l->bpm);
 	CHECK(near(g->slices[2].start, 1.0));
 }
+
+TEST_CASE("a loop remembers where its slices came from through crops and even slicing") {
+	auto a = beatsAudio({0, 1, 2, 3}, 4);
+	auto plain = makeLoop(a, {0, a->frames}, 0, false, {});
+	CHECK(plain->sliced == SliceSource::Whole);
+	auto l = autoSlice(*plain, SliceSettings{});
+	CHECK(l->sliced == SliceSource::Auto);
+	CHECK(recrop(*l, {0, a->frames / 2})->sliced == SliceSource::Auto);
+	CHECK(sliceEvenly(*l, 1)->sliced == SliceSource::Auto);
+}

@@ -1,6 +1,7 @@
 #include "Spools.hpp"
 #include <cmath>
 #include "core/file.hpp"
+#include "core/library.hpp"
 #include "core/riff.hpp"
 #include "core/units.hpp"
 
@@ -85,8 +86,32 @@ void Spools::publish(std::shared_ptr<const Loop> l) {
 	generation++;
 }
 
+// Rebuilds `l` with the saved slice map; `wholeFile` when the audio is the embedded crop rather than the original.
+static std::shared_ptr<Loop> applySaved(const Loop& l, const SavedLoop& saved, bool wholeFile, SliceSource sliced) {
+	const Range crop = wholeFile ? Range{0, l.source->frames} : saved.crop;
+	std::vector<size_t> starts;
+	for (auto& s : saved.slices) starts.push_back(s.start + crop.start);
+	auto r = makeLoop(l.source, crop, saved.bpm, saved.bpmKnown, starts, l.origin, l.sourcePath);
+	r->meterNum = saved.meterNum;
+	r->meterDen = saved.meterDen;
+	for (size_t i = 0; i < r->slices.size() && i < saved.slices.size(); i++) r->slices[i].p = saved.slices[i].p;
+	r->regionStart = std::min(saved.regionStart, r->slices.size() - 1);
+	r->regionEnd = std::min(std::max(saved.regionEnd, r->regionStart), r->slices.size() - 1);
+	r->sliced = sliced;
+	return r;
+}
+
+static std::string compactJson(json_t* j) {
+	char* c = json_dumps(j, JSON_COMPACT | JSON_SORT_KEYS);
+	std::string s = c ? c : "";
+	free(c);
+	json_decref(j);
+	return s;
+}
+
 void Spools::load(const std::string& path, std::shared_ptr<SavedLoop> saved) {
 	loading = true;
+	currentPath = path;
 	std::string embedded = saved ? system::join(getPatchStorageDirectory(), "loop.wav") : "";
 	bool autoSlicing;
 	SliceSettings slicing = slicingNow(&autoSlicing);
@@ -98,39 +123,121 @@ void Spools::load(const std::string& path, std::shared_ptr<SavedLoop> saved) {
 			l = loadLoop(embedded, &err);
 			fromEmbed = bool(l);
 		}
-		if (l && saved && !saved->slices.empty()) {
-			Range crop = fromEmbed ? Range{0, l->source->frames} : saved->crop;
-			std::vector<size_t> starts;
-			for (auto& s : saved->slices) starts.push_back(s.start + crop.start);
-			auto r = makeLoop(l->source, crop, saved->bpm, saved->bpmKnown, starts, l->origin, path);
-			r->meterNum = saved->meterNum;
-			r->meterDen = saved->meterDen;
-			for (size_t i = 0; i < r->slices.size() && i < saved->slices.size(); i++) r->slices[i].p = saved->slices[i].p;
-			r->regionStart = std::min(saved->regionStart, r->slices.size() - 1);
-			r->regionEnd = std::min(std::max(saved->regionEnd, r->regionStart), r->slices.size() - 1);
-			l = r;
+		if (l && saved && !saved->slices.empty())
+			l = applySaved(*l, *saved, fromEmbed, saved->sliced >= 0 ? SliceSource(saved->sliced) : l->sliced);
+		else if (l) {
+			auto side = readSidecar(path);
+			if (side && side->crop.end > l->source->frames) side = nullptr;
+			switch (sliceSource(bool(side), l->origin, autoSlicing)) {
+				case SliceSource::Sidecar: l = applySaved(*l, *side, false, SliceSource::Sidecar); break;
+				case SliceSource::File: if (!l->spls.empty()) applySpls(*l); break;  // a file Spools saved: its slice settings
+				case SliceSource::Auto: l = autoSlice(*l, slicing); break;
+				default: break;
+			}
 		}
-		else if (l && !l->spls.empty()) applySpls(*l);  // a file Spools saved: its slice settings
-		else if (l && l->origin == Origin::Plain && autoSlicing) l = autoSlice(*l, slicing);
 		if (l) {
 			if (fromEmbed) l->sourcePath = path;
+			std::string text = compactJson(loopToJson(*l));
+			// A fresh auto-slice is written out at once; anything else only once it is edited.
+			if (l->sliced == SliceSource::Auto && !saved) writeSidecar(path, text);
+			{
+				std::lock_guard<std::mutex> lock(statusMutex);
+				sidecarText = text;
+				status.clear();
+			}
+			sidecarReadOnly = false;
 			publish(l);
-			setStatus("");
 		}
 		else setStatus(err);
 		loading = false;
 	});
 }
 
-void Spools::postEdit(const char* name, std::function<std::shared_ptr<Loop>(const Loop&)> edit) {
+void Spools::refreshFolder(bool force) {
+	const std::string dir = currentPath.empty() ? "" : system::getDirectory(currentPath);
+	if (!force && dir == folderDir) return;
+	folderDir = dir;
+	std::vector<std::string> names;
+	try {
+		if (!dir.empty())
+			for (auto& e : system::getEntries(dir))
+				if (system::isFile(e)) names.push_back(system::getFilename(e));
+	}
+	catch (...) {}
+	folderLoops = loopsIn(std::move(names));
+}
+
+int Spools::folderIndex() {
+	refreshFolder();
+	auto it = std::find(folderLoops.begin(), folderLoops.end(), system::getFilename(currentPath));
+	return it == folderLoops.end() ? -1 : int(it - folderLoops.begin());
+}
+
+void Spools::browse(int delta) {
+	refreshFolder(true);
+	const int i = stepIndex(folderIndex(), int(folderLoops.size()), delta);
+	if (i >= 0) load(system::join(folderDir, folderLoops[i]));
+}
+
+void Spools::writeSidecar(const std::string& audioPath, std::string text) {
+	if (!writeSidecars || audioPath.empty()) return;
+	const FileStamp stamp = fileStamp(audioPath);
+	if (!stamp.ok) return;  // playing from the embedded copy: the original is gone
+	json_t* root = json_object();
+	json_object_set_new(root, "version", json_integer(1));
+	json_object_set_new(root, "size", json_integer(json_int_t(stamp.size)));
+	json_object_set_new(root, "mtime", json_integer(json_int_t(stamp.mtime)));
+	json_object_set_new(root, "loop", json_loads(text.c_str(), 0, nullptr));
+	char* c = json_dumps(root, JSON_INDENT(1) | JSON_SORT_KEYS);
+	json_decref(root);
+	if (!c) return;
+	sidecarReadOnly = !writeFileAtomic(sidecarPath(audioPath), (const uint8_t*)c, strlen(c));
+	free(c);
+}
+
+void Spools::syncSidecar() {
+	auto l = loop();
+	if (!l || loading) return;
+	const double now = system::getTime();
+	if (l.get() != sidecarSeen) {
+		sidecarSeen = l.get();
+		sidecarDue = now + 1;
+		return;
+	}
+	if (!sidecarDue || now < sidecarDue) return;
+	sidecarDue = 0;
+	std::string text = compactJson(loopToJson(*l));
+	{
+		std::lock_guard<std::mutex> lock(statusMutex);
+		if (text == sidecarText) return;
+		sidecarText = text;
+	}
+	worker->post([this, path = l->sourcePath, text] { writeSidecar(path, text); });
+}
+
+std::shared_ptr<SavedLoop> readSidecar(const std::string& audioPath) {
+	std::vector<uint8_t> bytes;
+	if (audioPath.empty() || !readFile(sidecarPath(audioPath), bytes)) return nullptr;
+	json_t* root = json_loadb((const char*)bytes.data(), bytes.size(), 0, nullptr);
+	if (!root) return nullptr;
+	std::shared_ptr<SavedLoop> saved;
+	const FileStamp stamp = fileStamp(audioPath);
+	auto num = [&](const char* k) { return json_integer_value(json_object_get(root, k)); };
+	if (num("version") == 1 && stamp.ok && uint64_t(num("size")) == stamp.size && num("mtime") == stamp.mtime)
+		saved = savedLoopFromJson(json_object_get(root, "loop"));
+	json_decref(root);
+	return saved && !saved->slices.empty() ? saved : nullptr;
+}
+
+void Spools::postEdit(const char* name, std::function<std::shared_ptr<Loop>(const Loop&)> edit, int sliceBefore, int sliceAfter) {
 	auto cur = loop();
 	if (!cur) return;
-	worker->post([this, cur, name, edit] {
+	worker->post([this, cur, name, edit, sliceBefore, sliceAfter] {
 		std::shared_ptr<const Loop> next = edit(*cur);
 		if (!next) return;
 		publish(next);
 		std::lock_guard<std::mutex> lock(editsMutex);
-		finishedEdits.push_back({name, cur, next});
+		finishedEdits.push_back({name, cur, next, sliceBefore, sliceAfter});
 	});
 }
 
@@ -140,7 +247,7 @@ void Spools::flushHistory() {
 		std::lock_guard<std::mutex> lock(editsMutex);
 		done.swap(finishedEdits);
 	}
-	for (auto& e : done) commitEdit(e.before, e.after, e.name, false);  // already published; this only records it
+	for (auto& e : done) commitEdit(e.before, e.after, e.name, false, e.sliceBefore, e.sliceAfter);  // already published; this only records it
 }
 
 void Spools::ensureFeatures() {
@@ -170,19 +277,43 @@ SliceSettings Spools::slicingNow(bool* enabled) {
 	return s;
 }
 
-void Spools::reslice() {
-	postEdit("re-slice", [s = slicingNow()](const Loop& cur) {
-		auto l = autoSlice(cur, s);
+void Spools::reslice(int sliceBefore, int sliceAfter) {
+	bool on;
+	const SliceSettings s = slicingNow(&on);
+	postEdit("re-slice", [s, on](const Loop& cur) {
+		auto l = on ? autoSlice(cur, s) : spools::sliceEvenly(cur, 1);
+		if (!on) l->sliced = SliceSource::Whole;
 		l->regionStart = std::min(cur.regionStart, l->slices.size() - 1);
 		l->regionEnd = std::min(std::max(cur.regionEnd, l->regionStart), l->slices.size() - 1);
 		return l;
-	});
+	}, sliceBefore, sliceAfter);
+}
+
+void Spools::watchSliceSelector() {
+	const int v = int(params[SLICE_PARAM].getValue());
+	if (sliceSeen < 0 || loading || !loop()) sliceSeen = v;
+	if (v == sliceSeen || APP->event->getDraggedWidget()) return;
+	int before = sliceSeen;
+	sliceSeen = v;
+	// Fold Rack's own "change parameter" step into the re-slice, so turning SLICE is a single undo step.
+	if (auto* h = APP->history; h && h->actionIndex > 0) {
+		auto* pc = dynamic_cast<history::ParamChange*>(h->actions[h->actionIndex - 1]);
+		if (pc && pc->moduleId == id && pc->paramId == SLICE_PARAM) {
+			before = int(pc->oldValue);
+			if (h->savedIndex == h->actionIndex) h->savedIndex = -1;
+			h->actions.erase(h->actions.begin() + --h->actionIndex);
+			delete pc;
+		}
+	}
+	reslice(before, v);
 }
 
 void Spools::setCrop(Range crop) {
-	postEdit("crop", [crop, s = slicingNow()](const Loop& cur) {
+	bool on;
+	const SliceSettings s = slicingNow(&on);
+	postEdit("crop", [crop, s, on](const Loop& cur) {
 		auto l = recrop(cur, crop);
-		return l->origin == Origin::Plain ? autoSlice(*l, s) : l;
+		return on && l->origin == Origin::Plain ? autoSlice(*l, s) : l;
 	});
 }
 
@@ -202,15 +333,20 @@ namespace {
 // Undo/redo of a slice-map edit: both versions share their audio, so this costs only the slice lists.
 struct LoopEditAction : history::ModuleAction {
 	std::shared_ptr<const Loop> before, after;
-	void apply(std::shared_ptr<const Loop> l) {
-		if (auto* m = dynamic_cast<Spools*>(APP->engine->getModule(moduleId))) m->publish(l);
+	int sliceBefore = -1, sliceAfter = -1;
+	void apply(std::shared_ptr<const Loop> l, int slice) {
+		auto* m = dynamic_cast<Spools*>(APP->engine->getModule(moduleId));
+		if (!m) return;
+		m->publish(l);
+		if (slice >= 0) m->params[Spools::SLICE_PARAM].setValue(float(m->sliceSeen = slice));
 	}
-	void undo() override { apply(before); }
-	void redo() override { apply(after); }
+	void undo() override { apply(before, sliceBefore); }
+	void redo() override { apply(after, sliceAfter); }
 };
 }
 
-void Spools::commitEdit(std::shared_ptr<const Loop> before, std::shared_ptr<const Loop> after, const std::string& name, bool publishIt) {
+void Spools::commitEdit(std::shared_ptr<const Loop> before, std::shared_ptr<const Loop> after, const std::string& name, bool publishIt,
+	int sliceBefore, int sliceAfter) {
 	if (!after) return;
 	if (publishIt) publish(after);
 	if (!before || before == after) return;
@@ -220,6 +356,8 @@ void Spools::commitEdit(std::shared_ptr<const Loop> before, std::shared_ptr<cons
 	h->name = name;
 	h->before = before;
 	h->after = after;
+	h->sliceBefore = sliceBefore;
+	h->sliceAfter = sliceAfter;
 	APP->history->push(h);
 }
 
@@ -228,6 +366,7 @@ void Spools::onReset(const ResetEvent& e) {
 	ppqn = 1;
 	eco = false;
 	embedAudio = true;
+	writeSidecars = true;
 	retriggerPerNote = false;
 	loopXfade = 0.01f;
 	transientPreserve = 1;
@@ -241,7 +380,17 @@ void Spools::onReset(const ResetEvent& e) {
 }
 
 void Spools::process(const ProcessArgs& args) {
-	const Loop* l = exchange.acquire();
+	// A different file waits for the next phrase start while anything plays (DESIGN §14.3); edits apply at once.
+	const Loop* l = exchange.acquire([&](const Loop* cur, const Loop* next) {
+		if (!cur || next->source == cur->source || phraseEnded) return false;
+		bool busy = false;
+		for (int c = 0; c < kMaxVoices; c++) {
+			busy |= playheads[c] >= 0.f;
+			if (int(params[MODE_PARAM].getValue()) == kNoteMode && !gateTriggers[c].isHigh() && inputs[GATE_INPUT].getVoltage(c) >= 1.f) return false;
+		}
+		return busy;
+	});
+	phraseEnded = false;
 	const bool clockConnected = inputs[CLOCK_INPUT].isConnected();
 	const bool edge = clockTrigger.process(inputs[CLOCK_INPUT].getVoltage(), 0.1f, 1.f);
 	timebase.setPpqn(ppqn);
@@ -320,7 +469,7 @@ void Spools::process(const ProcessArgs& args) {
 		VoiceOut o = transported ? voices[c].play(loopSeqs[c].process(ts.loopBeat, ts.running, ts.reset, semis, *l, phrase), period, *l, vp, args.sampleRate)
 			: voices[c].process(beat, period, gate, rising, semis, *l, phrase, vp, args.sampleRate);
 		if (o.trig) trigPulses[c].trigger(1e-3f);
-		if (o.eoc) eocPulses[c].trigger(1e-3f);
+		if (o.eoc) { eocPulses[c].trigger(1e-3f); phraseEnded = true; }
 		outputs[LEFT_OUTPUT].setVoltage(5.f * o.left, c);
 		outputs[RIGHT_OUTPUT].setVoltage(5.f * o.right, c);
 		outputs[SLICE_OUTPUT].setVoltage(o.slice >= 0 ? semitonesToVolts(o.slice) : 0.f, c);
@@ -423,6 +572,7 @@ json_t* Spools::dataToJson() {
 	json_object_set_new(root, "ppqn", json_integer(ppqn));
 	json_object_set_new(root, "eco", json_boolean(eco));
 	json_object_set_new(root, "embedAudio", json_boolean(embedAudio));
+	json_object_set_new(root, "writeSidecars", json_boolean(writeSidecars));
 	json_object_set_new(root, "retriggerPerNote", json_boolean(retriggerPerNote));
 	json_object_set_new(root, "loopXfade", json_real(loopXfade));
 	json_object_set_new(root, "transientPreserve", json_real(transientPreserve));
@@ -439,33 +589,63 @@ json_t* Spools::dataToJson() {
 	json_object_set_new(js, "snap", json_real(slicing.snap));
 	json_object_set_new(root, "slicing", js);
 	json_object_set_new(root, "cropUnit", json_integer(int(cropUnit)));
-	auto l = loop();
-	if (!l) return root;
+	if (auto l = loop()) {
+		json_t* j = loopToJson(*l);
+		json_object_set_new(j, "path", json_string(l->sourcePath.c_str()));
+		json_object_set_new(root, "loop", j);
+	}
+	return root;
+}
+
+json_t* loopToJson(const Loop& l) {
 	json_t* j = json_object();
-	json_object_set_new(j, "path", json_string(l->sourcePath.c_str()));
-	json_object_set_new(j, "cropStart", json_integer(json_int_t(l->crop.start)));
-	json_object_set_new(j, "cropEnd", json_integer(json_int_t(l->crop.end)));
-	json_object_set_new(j, "bpm", json_real(l->bpm));
-	json_object_set_new(j, "bpmKnown", json_boolean(l->bpmKnown));
-	json_object_set_new(j, "meterNum", json_integer(l->meterNum));
-	json_object_set_new(j, "meterDen", json_integer(l->meterDen));
-	json_object_set_new(j, "regionStart", json_integer(json_int_t(l->regionStart)));
-	json_object_set_new(j, "regionEnd", json_integer(json_int_t(l->regionEnd)));
+	json_object_set_new(j, "cropStart", json_integer(json_int_t(l.crop.start)));
+	json_object_set_new(j, "cropEnd", json_integer(json_int_t(l.crop.end)));
+	json_object_set_new(j, "bpm", json_real(l.bpm));
+	json_object_set_new(j, "bpmKnown", json_boolean(l.bpmKnown));
+	json_object_set_new(j, "meterNum", json_integer(l.meterNum));
+	json_object_set_new(j, "meterDen", json_integer(l.meterDen));
+	json_object_set_new(j, "regionStart", json_integer(json_int_t(l.regionStart)));
+	json_object_set_new(j, "regionEnd", json_integer(json_int_t(l.regionEnd)));
+	json_object_set_new(j, "sliced", json_integer(int(l.sliced)));
 	json_t* slices = json_array();
-	for (auto& s : l->slices) {
+	for (auto& s : l.slices) {
 		json_t* js = sliceParamsToJson(s.p);
 		json_object_set_new(js, "start", json_integer(json_int_t(s.start)));
 		json_array_append_new(slices, js);
 	}
 	json_object_set_new(j, "slices", slices);
-	json_object_set_new(root, "loop", j);
-	return root;
+	return j;
+}
+
+std::shared_ptr<SavedLoop> savedLoopFromJson(json_t* j) {
+	if (!json_is_object(j)) return nullptr;
+	auto saved = std::make_shared<SavedLoop>();
+	auto integer = [&](const char* k, size_t def) { json_t* x = json_object_get(j, k); return x ? size_t(std::max<json_int_t>(0, json_integer_value(x))) : def; };
+	saved->crop = {integer("cropStart", 0), integer("cropEnd", 0)};
+	saved->bpm = json_number_value(json_object_get(j, "bpm"));
+	saved->bpmKnown = json_is_true(json_object_get(j, "bpmKnown"));
+	saved->meterNum = int(integer("meterNum", 4));
+	saved->meterDen = int(integer("meterDen", 4));
+	saved->regionStart = integer("regionStart", 0);
+	saved->regionEnd = integer("regionEnd", 0);
+	if (json_t* x = json_object_get(j, "sliced")) saved->sliced = clamp(int(json_integer_value(x)), 0, int(SliceSource::Whole));
+	size_t i;
+	json_t* js;
+	json_array_foreach(json_object_get(j, "slices"), i, js) {
+		Slice s;
+		s.start = size_t(std::max<json_int_t>(0, json_integer_value(json_object_get(js, "start"))));
+		sliceParamsFromJson(js, s.p);
+		saved->slices.push_back(s);
+	}
+	return saved;
 }
 
 void Spools::dataFromJson(json_t* root) {
 	if (json_t* x = json_object_get(root, "ppqn")) ppqn = clamp(int(json_integer_value(x)), 1, 96);
 	if (json_t* x = json_object_get(root, "eco")) eco = json_is_true(x);
 	if (json_t* x = json_object_get(root, "embedAudio")) embedAudio = json_is_true(x);
+	if (json_t* x = json_object_get(root, "writeSidecars")) writeSidecars = json_is_true(x);
 	if (json_t* x = json_object_get(root, "retriggerPerNote")) retriggerPerNote = json_is_true(x);
 	if (json_t* x = json_object_get(root, "loopXfade")) loopXfade = float(json_number_value(x));
 	if (json_t* x = json_object_get(root, "transientPreserve")) transientPreserve = float(json_number_value(x));
@@ -486,24 +666,7 @@ void Spools::dataFromJson(json_t* root) {
 	if (json_t* x = json_object_get(root, "cropUnit")) cropUnit = CropSpec::Unit(clamp(int(json_integer_value(x)), 0, 2));
 	json_t* j = json_object_get(root, "loop");
 	if (!j) return;
-	auto saved = std::make_shared<SavedLoop>();
-	auto integer = [&](const char* k, size_t def) { json_t* x = json_object_get(j, k); return x ? size_t(std::max<json_int_t>(0, json_integer_value(x))) : def; };
-	saved->crop = {integer("cropStart", 0), integer("cropEnd", 0)};
-	saved->bpm = json_number_value(json_object_get(j, "bpm"));
-	saved->bpmKnown = json_is_true(json_object_get(j, "bpmKnown"));
-	saved->meterNum = int(integer("meterNum", 4));
-	saved->meterDen = int(integer("meterDen", 4));
-	saved->regionStart = integer("regionStart", 0);
-	saved->regionEnd = integer("regionEnd", 0);
-	json_t* slices = json_object_get(j, "slices");
-	size_t i;
-	json_t* js;
-	json_array_foreach(slices, i, js) {
-		Slice s;
-		s.start = size_t(std::max<json_int_t>(0, json_integer_value(json_object_get(js, "start"))));
-		sliceParamsFromJson(js, s.p);
-		saved->slices.push_back(s);
-	}
+	auto saved = savedLoopFromJson(j);
 	json_t* path = json_object_get(j, "path");
 	load(path ? json_string_value(path) : "", saved);
 	savedGeneration = generation + 1;  // the embedded file on disk already matches what we are loading

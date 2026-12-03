@@ -328,7 +328,9 @@ struct SpoolsWidget : ModuleWidget {
 
 	void step() override {
 		if (auto* m = getModule<Spools>()) {
+			m->watchSliceSelector();
 			m->flushHistory();
+			m->syncSidecar();
 			m->ensureFeatures();
 			m->syncSelectionKnobs();
 		}

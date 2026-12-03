@@ -18,6 +18,8 @@ struct Range {
 
 enum class TailMode : uint8_t { Inherit, Cut, Ring, Loop, AutoLoop, Stretch };
 enum class Origin : uint8_t { Plain, Acid, Rex };
+// Where a loop's slices came from (DESIGN §14.3), shown as the display's source badge.
+enum class SliceSource : uint8_t { Sidecar, File, Auto, Whole };
 
 // Per-slice values, summed with the global offsets at playback (DESIGN §6.7).
 struct SliceParams {
@@ -65,6 +67,7 @@ struct Loop {
 	Range crop;                           // into source
 	std::shared_ptr<const Audio> audio;   // copy of the cropped region, used for playback
 	Origin origin = Origin::Plain;
+	SliceSource sliced = SliceSource::Whole;
 	std::string sourcePath;
 	double bpm = 120;     // native tempo of the material
 	bool bpmKnown = false;

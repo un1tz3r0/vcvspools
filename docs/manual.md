@@ -5,9 +5,15 @@ Spools is a loop player and slicer for VCV Rack 2, in the spirit of Reason's Dr.
 ## Quick start
 
 1. Right-click the module and choose **Load sample…**. Pick a WAV/AIFF/FLAC/MP3/Ogg file or a REX2 loop.
-2. REX and Acidized files keep their own slices and tempo. Plain audio is sliced with the **SLICE** selector: *Auto* cuts at the hits, *1/4* to *1/32* cut on a beat grid, and *Off* leaves the loop as one slice. Its tempo is estimated (shown with a `?`).
+2. REX and Acidized files keep their own slices and tempo. Plain audio is sliced with the **SLICE** selector: *Auto* cuts at the hits, *1/4* to *1/32* cut on a beat grid, and *Off* leaves the loop as one slice. Its tempo is estimated (shown with a `?`). The header's badge says where the slices came from: SIDECAR, REX, ACID or AUTO.
 3. Patch a gate or trigger into **GATE**. C4 (0 V) on **V/OCT** plays the start slice, and each semitone up or down plays the next or previous slice.
 4. Patch a clock into **CLOCK** and set its resolution in the menu (**Transport → Clock**). Without one, Spools plays at the loop's own tempo.
+
+## Browsing a folder
+
+Once a loop is loaded, ◂ and ▸ in the screen's header load the previous or next loop in the same folder, wrapping at the ends. Click the file name (or its ▾) for a list of the folder's loops, with the current one ticked; long folders are split into submenus. Every supported format is listed, in natural order (`amen 9` before `amen 10`).
+
+While anything is playing, a newly loaded loop waits for the next phrase: the next gate in Note mode, or the end of the pass in Loop mode. The screen shows the new loop straight away.
 
 ## Panel
 
@@ -16,7 +22,7 @@ Spools is a loop player and slicer for VCV Rack 2, in the spirit of Reason's Dr.
 The panel is 32 HP and follows Rack's light or dark panel setting.
 
 - **Screen**: a black LCD in a bezel.
-  - The header shows the file name, the source (REX or ACID), the slice count (or the selected slice), the current BPM in amber (a `?` means it was guessed) and the **CROP** button.
+  - The header shows the ◂ ▸ folder buttons, the file name with its ▾ folder list, the file's place in its folder (3/42), where the slices came from (SIDECAR, REX, ACID or AUTO), the slice count (or the selected slice), the current BPM in amber (a `?` means it was guessed) and the **CROP** button.
   - The left gutter shows each selector's setting at the end of its line.
   - The middle shows the loop with beat and bar lines. Each slice's waveform is outlined in cyan; the slice now playing turns amber, slices outside the region are dimmed, and playheads are white. Slice numbers run underneath.
   - The bottom row shows each knob's value above it, in the knob's colour. With slices selected, it shows the selection's values.
@@ -73,7 +79,13 @@ Right-click → **Loop tempo** sets the loop's own tempo, which fixes where each
 
 ## Auto-slice
 
-The **SLICE** selector picks how plain audio is cut when it loads: *Off* (one slice), *Auto* (at each detected hit) or a 1/4 … 1/32 grid. Right-click → **Slicing** has **Sensitivity** (higher finds quieter hits), **Grid snap** (moves each hit toward its nearest grid line) and **Re-slice now**, which applies the current settings to the loaded loop, REX and Acidized files included. Re-slicing resets per-slice settings.
+The **SLICE** selector picks how plain audio is cut when it loads: *Off* (one slice), *Auto* (at each detected hit) or a 1/4 … 1/32 grid. Turning it re-slices the loaded loop, REX and Acidized files included, as one undo step. Right-click → **Slicing** has **Sensitivity** (higher finds quieter hits), **Grid snap** (moves each hit toward its nearest grid line) and **Re-slice now**, which applies the current settings to the loaded loop, REX and Acidized files included. Re-slicing resets per-slice settings.
+
+## Sidecar files
+
+Spools keeps a loop's slices in a small file next to it, named after the audio with `.spools.json` added (`amen.wav.spools.json`). It holds the slice points, per-slice settings, tempo, crop and region. It is written a second after a loop is auto-sliced or its slices are edited (undo included), and the next time that loop loads, from any patch, its slices come from there first. If the audio file has changed since, the sidecar is ignored.
+
+If the folder can't be written to, the header shows **RO** and nothing is saved there; the patch still keeps everything. Right-click → **Engine** → **Write sidecar files** turns writing off.
 
 ## Inputs
 
@@ -106,7 +118,7 @@ Every input is polyphonic; channel *n* drives voice *n*. Each knob's CV jack is 
 
 ## Saving
 
-The patch stores the slice map and per-slice settings. Patches from before 2.12 load with their slices and per-slice settings; settings for controls that no longer exist are dropped. With **Embed audio in patch** on (the default), the cropped loop (up to 5 minutes) is saved inside the patch too, so it opens on another machine without the original file.
+The patch stores the slice map and per-slice settings, and they take precedence over a sidecar file. Patches from before 2.12 load with their slices and per-slice settings; settings for controls that no longer exist are dropped. With **Embed audio in patch** on (the default), the cropped loop (up to 5 minutes) is saved inside the patch too, so it opens on another machine without the original file.
 
 ## Supported files
 

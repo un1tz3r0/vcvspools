@@ -39,6 +39,7 @@ struct LoopPage : Page {
 	size_t dragIndex = 0;
 	std::shared_ptr<const Loop> dragBase, dragResult;
 	float scrollAnchor = 0;
+	float nameRight = 0;  // right edge of the file name and its dropdown arrow, as last drawn
 
 	// Crop view: the whole source file, the crop as a bright window with handles. Edits preview here and
 	// apply (re-slicing plain audio) when the mouse is released.
@@ -55,6 +56,51 @@ struct LoopPage : Page {
 			mipsSource = l.source;
 		}
 		return sourceMips;
+	}
+
+	// The folder browser's ◂ ▸ buttons, left of the file name.
+	static math::Rect spinButton(int i) { return math::Rect(Vec(kPad + 18 * float(i), 4), Vec(16, 16)); }
+	static constexpr float kNameX = kPad + 40;
+
+	static void triangle(NVGcontext* vg, float cx, float cy, float r, int dir, NVGcolor c) {  // dir: -1 left, 1 right, 0 down
+		nvgBeginPath(vg);
+		if (dir) {
+			nvgMoveTo(vg, cx - dir * r * 0.6f, cy - r);
+			nvgLineTo(vg, cx + dir * r * 0.8f, cy);
+			nvgLineTo(vg, cx - dir * r * 0.6f, cy + r);
+		}
+		else {
+			nvgMoveTo(vg, cx - r, cy - r * 0.6f);
+			nvgLineTo(vg, cx + r, cy - r * 0.6f);
+			nvgLineTo(vg, cx, cy + r * 0.8f);
+		}
+		nvgClosePath(vg);
+		nvgFillColor(vg, c);
+		nvgFill(vg);
+	}
+
+	static void openFolderMenu(Spools* m) {
+		m->refreshFolder(true);
+		const int cur = m->folderIndex();
+		const std::string dir = m->folderDir;
+		const std::vector<std::string>& f = m->folderLoops;
+		Menu* menu = createMenu();
+		menu->addChild(createMenuLabel(f.empty() ? "No loops in this folder" : system::getFilename(dir)));
+		auto add = [m, dir, cur](Menu* to, const std::string& name, int i) {
+			to->addChild(createCheckMenuItem(name, "", [=] { return i == cur; }, [=] { m->load(system::join(dir, name)); }));
+		};
+		constexpr size_t kPerMenu = 32;  // longer folders split into submenus, so the list never runs off screen
+		if (f.size() <= kPerMenu + 8)
+			for (size_t i = 0; i < f.size(); i++) add(menu, f[i], int(i));
+		else
+			for (size_t a = 0; a < f.size(); a += kPerMenu) {
+				const size_t b = std::min(a + kPerMenu, f.size());
+				std::vector<std::string> part(f.begin() + a, f.begin() + b);
+				const bool here = cur >= int(a) && cur < int(b);
+				menu->addChild(createSubmenuItem(part.front() + " … " + part.back(), here ? CHECKMARK_STRING : "", [=](Menu* sub) {
+					for (size_t i = 0; i < part.size(); i++) add(sub, part[i], int(a + i));
+				}));
+			}
 	}
 
 	static math::Rect cropButton(const DisplayContext& ctx) { return math::Rect(Vec(ctx.area.size.x - kPad - 40, 4), Vec(40, 16)); }
@@ -161,6 +207,9 @@ struct LoopPage : Page {
 		drag = Drag::None;
 		if (pos.y < kHeader && e.button == GLFW_MOUSE_BUTTON_LEFT) {
 			if (cropButton(ctx).contains(pos)) m->cropView = !m->cropView;
+			else if (spinButton(0).contains(pos)) m->browse(-1);
+			else if (spinButton(1).contains(pos)) m->browse(1);
+			else if (pos.x >= kNameX && pos.x < nameRight && !m->cropView) openFolderMenu(m);
 			else m->selected().clear();
 			return true;
 		}
@@ -382,8 +431,22 @@ struct LoopPage : Page {
 		if (nsel == 1) item(string::f("SLICE %zu", module->selected()[0] + 1), kReadout, kAccent);
 		else if (nsel > 1) item(string::f("%zu SEL", nsel), kReadout, kAccent);
 		else item(string::f("%zu SL", n), kReadout, kDim);
-		if (loop.origin == Origin::Rex) item("REX", kReadout, kDim);
-		else if (loop.origin == Origin::Acid) item("ACID", kReadout, kDim);
+		static const char* badges[] = {"SIDECAR", nullptr, "AUTO", nullptr};
+		const char* badge = loop.sliced == SliceSource::File ? (loop.origin == Origin::Rex ? "REX" : "ACID") : badges[int(loop.sliced)];
+		if (badge) item(badge, kReadout, kDim);
+		if (module->sidecarReadOnly) item("RO", kReadout, kAccent);
+		const int at = module->folderIndex();
+		if (at >= 0) item(string::f("%d/%zu", at + 1, module->folderLoops.size()), kReadout, kDim);
+
+		for (int i = 0; i < 2; i++) {
+			const math::Rect b = spinButton(i);
+			nvgBeginPath(vg);
+			nvgRoundedRect(vg, b.pos.x + 0.5f, b.pos.y + 0.5f, b.size.x - 1, b.size.y - 1, 3);
+			nvgStrokeColor(vg, kDim);
+			nvgStrokeWidth(vg, 1);
+			nvgStroke(vg);
+			triangle(vg, b.pos.x + b.size.x / 2, b.pos.y + b.size.y / 2, 4, i ? 1 : -1, kText);
+		}
 
 		std::string left = system::getFilename(loop.sourcePath);
 		if (left.empty()) left = "untitled";
@@ -394,10 +457,15 @@ struct LoopPage : Page {
 		}
 		std::string err = module->getStatus();
 		if (!err.empty()) left = "! " + err;
+		const float clip = right - 16;
+		nvgFontSize(vg, kTitle);
+		const float end = std::min(kNameX + nvgTextBounds(vg, 0, 0, left.c_str(), nullptr, nullptr), clip);
 		nvgSave(vg);
-		nvgIntersectScissor(vg, 0, 0, right - 4, kHeader);
-		ctx.text(kPad, hy, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, kTitle, err.empty() ? kText : kAccent, left);
+		nvgIntersectScissor(vg, kNameX, 0, clip - kNameX, kHeader);
+		ctx.text(kNameX, hy, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, kTitle, err.empty() ? kText : kAccent, left);
 		nvgRestore(vg);
+		nameRight = end + 14;
+		if (!on) triangle(vg, end + 7, hy - 5, 4, 0, kDim);
 	}
 
 	void draw(const DisplayContext& ctx) override {

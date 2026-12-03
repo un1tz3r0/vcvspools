@@ -74,6 +74,7 @@ TEST_CASE("loadLoop: plain, Acidized and REX files") {
 	auto acid = loadLoop(fixture("acid_loop.wav"), &err);
 	REQUIRE(bool(acid));
 	CHECK(acid->origin == Origin::Acid);
+	CHECK(acid->sliced == SliceSource::File);
 	CHECK(acid->bpm == doctest::Approx(120));
 	REQUIRE(acid->slices.size() == 3);
 	CHECK(acid->slices[1].start == 11025);
@@ -85,6 +86,7 @@ TEST_CASE("loadLoop: plain, Acidized and REX files") {
 	auto rex = loadLoop(fixture("rex/stereo.rx2"), &err);
 	REQUIRE(bool(rex));
 	CHECK(rex->origin == Origin::Rex);
+	CHECK(rex->sliced == SliceSource::File);
 	CHECK(rex->bpm == doctest::Approx(240));
 	REQUIRE(rex->slices.size() == 4);
 	for (int i = 0; i < 4; i++) CHECK(rex->slices[i].beat == doctest::Approx(i));
@@ -124,6 +126,27 @@ TEST_CASE("exchange: publish, acquire, retire") {
 	ex.collect();
 	CHECK(wa.expired());
 	CHECK(*ex.latest() == 3);
+	CHECK(ex.ownedCount() == 1);
+}
+
+TEST_CASE("exchange: a deferred object waits until allowed, and a newer one replaces it") {
+	Exchange<int> ex;
+	bool wait = true;
+	auto defer = [&](const int* cur, const int*) { return cur && wait; };
+	ex.publish(std::make_shared<const int>(1));
+	CHECK(*ex.acquire(defer) == 1);  // nothing playing yet: never deferred
+	auto b = std::make_shared<const int>(2);
+	std::weak_ptr<const int> wb = b;
+	ex.publish(std::move(b));
+	CHECK(*ex.acquire(defer) == 1);
+	CHECK(*ex.acquire(defer) == 1);
+	ex.publish(std::make_shared<const int>(3));
+	CHECK(*ex.acquire(defer) == 1);
+	ex.collect();
+	CHECK(wb.expired());  // superseded while waiting
+	wait = false;
+	CHECK(*ex.acquire(defer) == 3);
+	ex.collect();
 	CHECK(ex.ownedCount() == 1);
 }
 

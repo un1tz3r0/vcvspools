@@ -2,6 +2,23 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.13.3
+
+- Folder browser in the screen's header: ◂ ▸ load the previous or next loop in the folder, and the file name opens a list of the folder's loops (natural order, split into submenus when long). The header shows the file's place in the folder.
+- While anything plays, a newly loaded file waits for the next phrase start (a gate in Note mode, the end of a pass in Loop mode). Slice edits still apply at once.
+
+## 2.13.2
+
+- Sidecar files: a loop's slices, per-slice settings, tempo, crop and region are written to `<file>.spools.json` a second after auto-slicing or any slice edit. Writes are atomic and skipped when nothing changed.
+- Loading checks the sidecar first and ignores it when the audio's size or modification time has changed. A patch's own slice map still wins.
+- The header shows SIDECAR when the slices came from one, and RO when the folder can't be written. *Write sidecar files* (Engine menu) turns writing off.
+
+## 2.13.1
+
+- Slices come from the file (REX, Acidized WAV), then the SLICE selector, then one slice for the whole loop.
+- Turning SLICE re-slices the loaded loop as a single undo step; undo also turns the selector back. *Off* leaves one slice.
+- The header badge shows where the slices came from: REX, ACID or AUTO.
+
 ## 2.12.3
 
 - The screen is restyled as a hardware LCD: black in a bezel, Rack's ShareTechMono font, and glowing lines. The waveform is drawn as per-slice outlines in cyan, the playing slice in amber, playheads in white.

@@ -22,7 +22,14 @@ struct SavedLoop {
 	int meterNum = 4, meterDen = 4;
 	std::vector<spools::Slice> slices;
 	size_t regionStart = 0, regionEnd = 0;
+	int sliced = -1;  // spools::SliceSource, or -1 when the patch predates 2.13
 };
+
+// A loop's slice map without its file path, as the patch and sidecar files store it.
+json_t* loopToJson(const spools::Loop& l);
+std::shared_ptr<SavedLoop> savedLoopFromJson(json_t* j);
+// The sidecar next to `audioPath` (DESIGN §14.4), or null when it is missing, unreadable or older than the audio.
+std::shared_ptr<SavedLoop> readSidecar(const std::string& audioPath);
 
 json_t* sliceParamsToJson(const spools::SliceParams& p);
 void sliceParamsFromJson(json_t* j, spools::SliceParams& p);
@@ -78,11 +85,13 @@ struct Spools : Module {
 	std::atomic<int> ppqn{1};
 	std::atomic<bool> eco{false};
 	std::atomic<bool> embedAudio{true};
+	std::atomic<bool> writeSidecars{true};
 	std::atomic<bool> retriggerPerNote{false};
 	std::atomic<float> loopXfade{0.01f};  // seconds
 	std::atomic<float> transientPreserve{1}, stretchTail{1};  // Stretch tail, 0..1
 	static constexpr int kNoteMode = 0, kLoopMode = 1;
 	int wasMode = kNoteMode;  // audio thread
+	bool phraseEnded = false;  // audio thread: some voice ended a phrase pass on the last sample
 	spools::LoopSequencer loopSeqs[kMaxVoices];
 	std::atomic<float> barBeats{0};      // 0 = from the loop's meter
 	std::atomic<int> barsPerCycle{0};
@@ -107,20 +116,24 @@ struct Spools : Module {
 	const spools::Loop* shownLoop = nullptr;
 	float shown[PARAMS_LEN] = {};
 	// Publishes an edited loop and records it for undo; `before` is what undo goes back to.
+	// `sliceBefore`/`sliceAfter`, when set, are SLICE selector positions that undo and redo restore with the loop.
 	void commitEdit(std::shared_ptr<const spools::Loop> before, std::shared_ptr<const spools::Loop> after, const std::string& name,
-		bool publishIt = true);
+		bool publishIt = true, int sliceBefore = -1, int sliceAfter = -1);
 	// Runs a slow edit (re-slice, crop, ...) on the worker; it becomes undoable once flushHistory() sees it.
-	void postEdit(const char* name, std::function<std::shared_ptr<spools::Loop>(const spools::Loop&)> edit);
+	void postEdit(const char* name, std::function<std::shared_ptr<spools::Loop>(const spools::Loop&)> edit,
+		int sliceBefore = -1, int sliceAfter = -1);
 	void flushHistory();  // UI thread
 	// Analyses slices for the tail modes in the background whenever the slice list changes (UI thread).
 	void ensureFeatures();
 	const spools::Loop* featuresFor = nullptr;
-	struct FinishedEdit { const char* name; std::shared_ptr<const spools::Loop> before, after; };
+	struct FinishedEdit { const char* name; std::shared_ptr<const spools::Loop> before, after; int sliceBefore, sliceAfter; };
 	std::mutex editsMutex;
 	std::vector<FinishedEdit> finishedEdits;    // automatic CONT every N bars; 0 = never
 	spools::SliceSettings slicing;  // UI thread only; workers get a copy. Mode and grid follow the SLICE selector.
 	// The slicing settings with the SLICE selector applied; `enabled` is false when it is OFF.
 	spools::SliceSettings slicingNow(bool* enabled = nullptr);
+	int sliceSeen = -1;  // SLICE selector position last acted on (UI thread)
+	void watchSliceSelector();  // UI thread: turning SLICE re-slices the loop
 	spools::CropSpec::Unit cropUnit = spools::CropSpec::Seconds;  // unit shown in the crop fields
 	spools::TapTempo tapTempo;
 
@@ -136,6 +149,13 @@ struct Spools : Module {
 	void setStatus(std::string s) { std::lock_guard<std::mutex> lock(statusMutex); status = std::move(s); }
 	std::string getStatus() { std::lock_guard<std::mutex> lock(statusMutex); return status; }
 	std::atomic<bool> loading{false};
+	// Sidecar files (DESIGN §14.4): the loop's slice map as last loaded or written, and the pending write (UI thread).
+	std::string sidecarText;                   // under statusMutex
+	const spools::Loop* sidecarSeen = nullptr;
+	double sidecarDue = 0;
+	std::atomic<bool> sidecarReadOnly{false};  // the last write failed
+	void syncSidecar();                        // UI thread, every frame
+	void writeSidecar(const std::string& audioPath, std::string text);  // on the worker
 	std::atomic<uint64_t> generation{0};
 	uint64_t savedGeneration = ~0ull;
 
@@ -155,7 +175,15 @@ struct Spools : Module {
 	void publish(std::shared_ptr<const spools::Loop> loop);
 	std::shared_ptr<const spools::Loop> loop() { return exchange.latest(); }
 	void sliceEvenly(size_t count);
-	void reslice();  // re-runs auto-slicing with the current settings
+	void reslice(int sliceBefore = -1, int sliceAfter = -1);  // re-slices with the SLICE selector; OFF leaves one slice
 	void setCrop(spools::Range crop);  // plain audio is re-sliced, other files keep their slices inside the crop
 	void setLoopBpm(double bpm);
+
+	// Folder browsing (DESIGN §14.3, UI thread): the loops beside the file last asked for.
+	std::string currentPath;
+	std::string folderDir;
+	std::vector<std::string> folderLoops;
+	void refreshFolder(bool force = false);  // lists the folder again if it changed, or always with `force`
+	int folderIndex();                       // of the current file in folderLoops, or -1
+	void browse(int delta);                  // loads the loop `delta` steps away, wrapping
 };
