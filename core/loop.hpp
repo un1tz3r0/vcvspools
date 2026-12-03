@@ -7,6 +7,7 @@
 #include "analysis.hpp"
 #include "features.hpp"
 #include "audio.hpp"
+#include "pattern.hpp"
 
 namespace spools {
 
@@ -36,6 +37,8 @@ struct SliceParams {
 	// from the transient end to the slice end.
 	float loopStart = 0, loopEnd = 0;
 	bool pingPong = false;
+	float cvA = 0, cvB = 0;             // volts, on the CV A and CV B outputs while the slice plays
+	bool mute = false;
 	bool hasLoopPoints() const { return loopEnd > loopStart; }
 };
 
@@ -45,14 +48,19 @@ struct Slice {
 	SliceParams p;
 };
 
-// Min/max pyramid for drawing. Level k summarizes buckets of (kBase << k) frames.
+// Min/max pyramid for drawing. Level k summarizes buckets of (kBase << k) frames. Alongside, the energy of
+// the mono sum in three bands (below 250 Hz, 250 Hz–4 kHz, above 4 kHz) colours the waveform (DESIGN §15.6).
 struct WaveformMips {
 	static constexpr size_t kBase = 16;
+	static constexpr float kLowHz = 250, kHighHz = 4000;
 	struct Peak { float lo = 0, hi = 0; };
+	struct Bands { float low = 0, mid = 0, high = 0; };
 	std::vector<std::vector<Peak>> levels[2];
+	std::vector<std::vector<Bands>> bands;
 
 	void build(const Audio& a);
 	Peak peak(int channel, size_t from, size_t to, const Audio& a) const;  // over [from, to)
+	Bands energy(size_t from, size_t to) const;  // summed over the buckets that cover [from, to)
 };
 
 struct CropSpec {
@@ -77,6 +85,7 @@ struct Loop {
 	std::shared_ptr<const WaveformMips> mips;  // shared by slice edits of the same crop
 	std::shared_ptr<const OnsetEnvelope> onsets;  // cached analysis of `audio`, or null
 	std::shared_ptr<const std::vector<SliceFeatures>> features;  // one per slice, or null until analysed
+	PatternBank patterns;                    // slice arrangements (DESIGN §15.3)
 	std::string spls;                        // Spools' own WAV chunk as loaded (JSON), applied by the module
 
 	size_t sliceEnd(size_t i) const { return i + 1 < slices.size() ? slices[i + 1].start : audio->frames; }

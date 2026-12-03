@@ -53,3 +53,36 @@ TEST_CASE("file stamps and atomic writes") {
 	CHECK_FALSE(writeFileAtomic("build/host/no-such-dir/x.bin", a, sizeof a));
 	std::remove(path.c_str());
 }
+
+// A fake tree: root/{a.wav, beats/{amen 2.wav, amen 10.wav, empty/}, z.wav, zz/{deep/{x.wav}}}, plus a sibling outside.
+static std::vector<DirEntry> fakeList(const std::string& dir) {
+	if (dir == "/r") return {{"z.wav"}, {"beats", true}, {"a.wav"}, {"zz", true}, {"notes.txt"}};
+	if (dir == "/r/beats") return {{"amen 10.wav"}, {"empty", true}, {"amen 2.wav"}};
+	if (dir == "/r/zz") return {{"deep", true}};
+	if (dir == "/r/zz/deep") return {{"x.wav"}};
+	return {};
+}
+
+TEST_CASE("stepping through a folder: wrap, stop, and walking the tree") {
+	CHECK(stepFile("/r/beats/amen 10.wav", 1, FolderEnd::Wrap, "/r", fakeList) == "/r/beats/amen 2.wav");
+	CHECK(stepFile("/r/beats/amen 2.wav", 1, FolderEnd::Wrap, "/r", fakeList) == "/r/beats/amen 10.wav");
+	CHECK(stepFile("/r/beats/amen 10.wav", 1, FolderEnd::Stop, "/r", fakeList) == "");
+	CHECK(stepFile("/r/beats/amen 10.wav", -1, FolderEnd::Stop, "/r", fakeList) == "/r/beats/amen 2.wav");
+	// Depth-first, files and folders sorted together: a.wav, beats/amen 2, beats/amen 10, z.wav, zz/deep/x.wav.
+	CHECK(stepFile("/r/a.wav", 1, FolderEnd::Walk, "/r", fakeList) == "/r/beats/amen 2.wav");
+	CHECK(stepFile("/r/beats/amen 10.wav", 1, FolderEnd::Walk, "/r", fakeList) == "/r/z.wav");
+	CHECK(stepFile("/r/z.wav", 1, FolderEnd::Walk, "/r", fakeList) == "/r/zz/deep/x.wav");
+	CHECK(stepFile("/r/zz/deep/x.wav", 1, FolderEnd::Walk, "/r", fakeList) == "/r/a.wav");
+	CHECK(stepFile("/r/a.wav", -1, FolderEnd::Walk, "/r", fakeList) == "/r/zz/deep/x.wav");
+	CHECK(stepFile("/r/z.wav", -1, FolderEnd::Walk, "/r", fakeList) == "/r/beats/amen 10.wav");
+	CHECK(stepFile("/r/beats/amen 2.wav", -1, FolderEnd::Walk, "/r", fakeList) == "/r/a.wav");
+	// Never above the root: walking inside beats/ wraps there.
+	CHECK(stepFile("/r/beats/amen 10.wav", 1, FolderEnd::Walk, "/r/beats", fakeList) == "/r/beats/amen 2.wav");
+	CHECK(folderLabel("/r/beats/amen 2.wav", "/r") == "beats");
+	CHECK(folderLabel("/r/zz/deep/x.wav", "/r/") == "zz/deep");
+	CHECK(folderLabel("/r/a.wav", "/r") == "r");
+	CHECK(folderLabel("/elsewhere/q.wav", "/r") == "elsewhere");
+	CHECK(parentDir("/r") == "/");
+	CHECK(within("/r/beats", "/r"));
+	CHECK_FALSE(within("/rb", "/r"));
+}

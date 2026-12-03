@@ -1,5 +1,6 @@
 #include "edit.hpp"
 #include <algorithm>
+#include <cmath>
 
 namespace spools {
 
@@ -39,6 +40,7 @@ std::shared_ptr<Loop> addSlice(const Loop& old, size_t frame) {
 	auto l = copyWithBeats(old, std::move(slices));
 	if (old.regionEnd >= i) l->regionEnd = old.regionEnd + 1;
 	if (old.regionStart > i) l->regionStart = old.regionStart + 1;
+	carryPatterns(old, *l);
 	return l;
 }
 
@@ -50,6 +52,7 @@ std::shared_ptr<Loop> removeSlice(const Loop& old, size_t i) {
 	l->regionStart = old.regionStart >= i ? old.regionStart - 1 : old.regionStart;
 	l->regionEnd = old.regionEnd >= i ? old.regionEnd - 1 : old.regionEnd;
 	l->regionStart = std::min(l->regionStart, l->regionEnd);
+	carryPatterns(old, *l);
 	return l;
 }
 
@@ -66,6 +69,17 @@ std::shared_ptr<Loop> setSliceParams(const Loop& old, const std::vector<size_t>&
 	for (size_t k = 0; k < idx.size() && k < params.size(); k++)
 		if (idx[k] < l->slices.size()) l->slices[idx[k]].p = params[k];
 	return l;
+}
+
+std::shared_ptr<Loop> setPattern(const Loop& old, int index, Pattern pattern) {
+	auto l = std::make_shared<Loop>(old);
+	pattern.normalize(int(l->slices.size()));
+	l->patterns[size_t(std::clamp(index, 0, kPatterns - 1))] = std::move(pattern);
+	return l;
+}
+
+float snapClipLength(float raw) {
+	return std::clamp(std::round(raw * 4) / 4, Pattern::kMinLength, Pattern::kMaxLength);
 }
 
 }

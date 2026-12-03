@@ -28,6 +28,51 @@ void WaveformMips::build(const Audio& a) {
 			lvl = std::move(up);
 		}
 	}
+
+	bands.clear();
+	if (a.channels < 1 || a.frames == 0) return;
+	const float sr = std::max(a.sampleRate, 1.f);
+	const float kl = 1 - std::exp(-6.2831853f * kLowHz / sr), kh = 1 - std::exp(-6.2831853f * std::min(kHighHz, sr * 0.45f) / sr);
+	std::vector<Bands> lvl((a.frames + kBase - 1) / kBase);
+	float lp = 0, lp4 = 0;
+	for (size_t i = 0; i < a.frames; i++) {
+		float x = a.data[0][i];
+		for (int c = 1; c < a.channels; c++) x += a.data[c][i];
+		x /= float(a.channels);
+		lp += kl * (x - lp);
+		lp4 += kh * (x - lp4);
+		const float hi = x - lp4, mid = lp4 - lp;
+		Bands& b = lvl[i / kBase];
+		b.low += lp * lp;
+		b.mid += mid * mid;
+		b.high += hi * hi;
+	}
+	while (true) {
+		bands.push_back(lvl);
+		if (lvl.size() == 1) break;
+		std::vector<Bands> up((lvl.size() + 1) / 2);
+		for (size_t b = 0; b < up.size(); b++) {
+			const Bands& x = lvl[2 * b];
+			const Bands y = 2 * b + 1 < lvl.size() ? lvl[2 * b + 1] : Bands{};
+			up[b] = {x.low + y.low, x.mid + y.mid, x.high + y.high};
+		}
+		lvl = std::move(up);
+	}
+}
+
+WaveformMips::Bands WaveformMips::energy(size_t from, size_t to) const {
+	Bands e;
+	if (bands.empty() || from >= to) return e;
+	const size_t span = to - from;
+	size_t k = 0;
+	while (k + 1 < bands.size() && (kBase << (k + 1)) * 2 <= span) k++;
+	const size_t bs = kBase << k, b1 = std::min(bands[k].size(), (to + bs - 1) / bs);
+	for (size_t b = from / bs; b < b1; b++) {
+		e.low += bands[k][b].low;
+		e.mid += bands[k][b].mid;
+		e.high += bands[k][b].high;
+	}
+	return e;
 }
 
 WaveformMips::Peak WaveformMips::peak(int c, size_t from, size_t to, const Audio& a) const {
@@ -153,6 +198,7 @@ std::shared_ptr<Loop> recrop(const Loop& old, Range crop) {
 	for (auto& s : loop->slices)
 		for (auto& o : old.slices)
 			if (o.start + old.crop.start == s.start + loop->crop.start) s.p = o.p;
+	carryPatterns(old, *loop);
 	return loop;
 }
 
@@ -165,6 +211,7 @@ std::shared_ptr<Loop> sliceEvenly(const Loop& old, size_t count) {
 	loop->meterNum = old.meterNum;
 	loop->meterDen = old.meterDen;
 	loop->onsets = old.onsets;  // same crop, same analysis
+	carryPatterns(old, *loop);
 	return loop;
 }
 

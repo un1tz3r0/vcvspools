@@ -117,6 +117,7 @@ VoiceOut Voice::play(const SeqEvent& e, double beatPeriod, const Loop& l, const 
 	VoiceOut out;
 	if (loop && loop != &l) reset();
 	loop = &l;
+	this->engineRate = engineRate;
 
 	if (e.slice >= 0) {
 		begin(e, e.sliceBeats * beatPeriod, l, vp, engineRate);
@@ -190,6 +191,28 @@ void Voice::updateTargets(const Loop& l, const VoiceParams& vp) {
 	pitch.target = std::clamp(r.pitch + eventPitch, -48.f, 48.f);
 	cutoff.target = r.cutoff;
 	res.target = r.res;
+}
+
+void Voice::hold(const Loop& l, const VoiceParams& vp, float shift) {
+	if (lastSlice < 0 || size_t(lastSlice) >= l.slices.size() || engineRate <= 0) return;
+	const bool restart = !players[cur].active();  // it ended just before: bring it back inside its loop
+	if (restart) {
+		SeqEvent e;
+		e.slice = lastSlice;
+		e.pitch = eventPitch;
+		e.gain = velocity[cur];
+		begin(e, 0, l, vp, engineRate);
+	}
+	SlicePlayer& p = players[cur];
+	const SlicePlayer::Span& span = p.spanned();
+	SlicePlayer::LoopPoints lp = loopPoints(l, size_t(sliceOf[cur]), span, vp);
+	const double len = lp.end - lp.start;
+	const double from = std::clamp(lp.start + double(std::clamp(shift, -1.f, 1.f)) * len, span.start, std::max(span.start, span.end - len));
+	lp.end = from + len;
+	lp.start = from;
+	p.setLoop(lp);
+	if (restart && p.looping()) p.seek(lp.start);
+	slotLeft = -1;  // a tail is ended by its owner, not by the slot
 }
 
 // A note's end fades the slice over the overlap time, never shorter than a declick.

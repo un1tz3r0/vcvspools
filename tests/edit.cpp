@@ -65,3 +65,18 @@ TEST_CASE("sliceAt and setSliceParams") {
 	CHECK(s->slices[3].p.pan == 0.5f);
 	CHECK(s->slices[1].p.pan == 0);
 }
+
+TEST_CASE("pattern edits replace one pattern and keep it valid") {
+	auto l = four();
+	Pattern p;
+	p.place(4, 9);  // no such slice: dropped
+	p.place(8, 2, 1.5f);
+	auto e = setPattern(*l, 3, p);
+	REQUIRE(e->patterns[3].clips.size() == 2);
+	CHECK(e->patterns[3].clips[1] == Clip{8, 2, 1.5f});
+	CHECK(e->patterns[0].isDefault());
+	CHECK(l->patterns[3].isDefault());
+	CHECK(snapClipLength(1.37f) == 1.25f);
+	CHECK(snapClipLength(9) == Pattern::kMaxLength);
+	CHECK(snapClipLength(0.01f) == Pattern::kMinLength);
+}

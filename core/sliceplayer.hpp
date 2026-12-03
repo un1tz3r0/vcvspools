@@ -36,9 +36,11 @@ public:
 	// Forward spans only; returns false (and plays normally) when the region or the time is too short.
 	bool setStretch(const StretchPlan& plan);
 	bool stretching() const { return stretchOn; }
-	// Loops [start, end) until stop(); forward spans only. Call right after start().
+	// Loops [start, end) until stop(); forward spans only. Called later, a position already past the loop folds back into it.
 	void setLoop(LoopPoints lp);
 	bool looping() const { return loopOn; }
+	const Span& spanned() const { return s; }
+	void seek(double frame) { pos = frame; }
 	void setRate(double r) { if (r != rate) { rate = r; band = sinc->band(r); } }
 	void setQuality(const SincTable* t) { sinc = t; band = t->band(rate); }
 	// Fades out over `seconds` (at least the declick time) and goes idle.
@@ -62,6 +64,7 @@ private:
 	bool loopOn = false;
 	double dir = 1;
 	float gain = 0, fadeStep = 0, declickStep = 0, sampleRate = 48000;
+	bool stopped = false;  // stop() was called; a fade for reaching the span end can still be undone by setLoop()
 	int band = 0;  // sinc cutoff for the current rate
 	void read(double x, float& l, float& r) const;  // both channels (r = l for mono)
 

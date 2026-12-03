@@ -28,6 +28,7 @@ void SlicePlayer::start(const Audio* a, Span sp, double r, float engineRate) {
 	sampleRate = engineRate;
 	declickStep = 1.f / std::max(1.f, kDeclick * engineRate);
 	fadeStep = declickStep;
+	stopped = false;
 }
 
 void SlicePlayer::setLoop(LoopPoints p) {
@@ -38,6 +39,8 @@ void SlicePlayer::setLoop(LoopPoints p) {
 	const double len = p.end - p.start;
 	p.xfade = p.pingPong ? 0 : std::clamp(p.xfade, 0.0, std::min(len / 2, p.start - s.start));
 	lp = p;
+	if (pos >= lp.end) pos = lp.start + std::fmod(pos - lp.start, len);
+	if (!stopped && fadeStep < 0) fadeStep = declickStep;  // it was only fading out ahead of the span end
 }
 
 bool SlicePlayer::setStretch(const StretchPlan& p) {
@@ -111,7 +114,9 @@ void SlicePlayer::processGrains(float& l, float& r) {
 }
 
 void SlicePlayer::stop(float seconds) {
-	if (audio) fadeStep = -1.f / std::max(1.f, std::max(seconds, kDeclick) * sampleRate);
+	if (!audio) return;
+	fadeStep = -1.f / std::max(1.f, std::max(seconds, kDeclick) * sampleRate);
+	stopped = true;
 }
 
 double SlicePlayer::progress() const {

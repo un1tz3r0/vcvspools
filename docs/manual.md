@@ -1,68 +1,114 @@
 # Spools manual
 
-Spools is a loop player and slicer for VCV Rack 2, in the spirit of Reason's Dr. Octo Rex. Load a REX2, Acidized WAV or plain audio loop and it is sliced and ready to play, in time with your clock. It is polyphonic: each V/OCT/GATE channel is its own voice, up to 16.
+Spools is a loop player and slicer for VCV Rack 2, in the spirit of Reason's Dr. Octo Rex. Load a REX2, Acidized WAV or plain audio loop and it is sliced and ready to play, in time with your clock. It plays patterns of slices on a step grid.
 
 ## Quick start
 
 1. Right-click the module and choose **Load sample…**. Pick a WAV/AIFF/FLAC/MP3/Ogg file or a REX2 loop.
 2. REX and Acidized files keep their own slices and tempo. Plain audio is sliced with the **SLICE** selector: *Auto* cuts at the hits, *1/4* to *1/32* cut on a beat grid, and *Off* leaves the loop as one slice. Its tempo is estimated (shown with a `?`). The header's badge says where the slices came from: SIDECAR, REX, ACID or AUTO.
-3. Patch a gate or trigger into **GATE**. C4 (0 V) on **V/OCT** plays the start slice, and each semitone up or down plays the next or previous slice.
+3. It plays at once: the loop runs through on its own pattern (see [Playing patterns](#playing-patterns)).
 4. Patch a clock into **CLOCK** and set its resolution in the menu (**Transport → Clock**). Without one, Spools plays at the loop's own tempo.
 
 ## Browsing a folder
 
-Once a loop is loaded, ◂ and ▸ in the screen's header load the previous or next loop in the same folder, wrapping at the ends. Click the file name (or its ▾) for a list of the folder's loops, with the current one ticked; long folders are split into submenus. Every supported format is listed, in natural order (`amen 9` before `amen 10`).
+Click the empty display, or **LOAD** in its header, to pick a file. Once a loop is loaded, ◂ and ▸ load the previous or next loop in natural, case-insensitive order (`amen 9` before `amen 10`). Click the file name (or its ▾) for a list of the folder's loops, with the current one ticked; long folders are split into submenus. After LOAD the header shows the folder, relative to the browse root, and the file's place in it (`breaks/jungle  3/42`).
 
-While anything is playing, a newly loaded loop waits for the next phrase: the next gate in Note mode, or the end of the pass in Loop mode. The screen shows the new loop straight away.
+Right-click → **Browsing → At the end of a folder** decides what ◂ ▸ do past the first or last file:
+
+- **Wrap** (default): go round to the other end of the folder.
+- **Stop**: stay on the last file.
+- **Walk the tree**: carry on through the whole tree under the browse root, depth-first, with files and subfolders sorted together. ▸ from a folder's last file goes on to the next file after that folder; ◂ from its first file goes back to the last file before it. Folders with no loops are skipped, and the walk wraps at the root's ends.
+
+The browse root is your home folder until you choose **Browsing → Set browse root to this folder**. A file outside the root walks only its own folder.
+
+While a clip is playing, a newly loaded loop waits for the end of the pattern. The screen shows the new loop straight away.
 
 ## Panel
 
-![Panel](images/v3-dark.png)
+![Panel](images/s15-dark-edit.png)
 
-The panel is 32 HP and follows Rack's light or dark panel setting.
+The panel is 48 HP and follows Rack's light or dark panel setting. (The picture is the approved 40 HP mock; a new one comes with 2.18.)
 
-- **Screen**: a black LCD in a bezel.
-  - The header shows the ◂ ▸ folder buttons, the file name with its ▾ folder list, the file's place in its folder (3/42), where the slices came from (SIDECAR, REX, ACID or AUTO), the slice count (or the selected slice), the current BPM in amber (a `?` means it was guessed) and the **CROP** button.
-  - The left gutter shows each selector's setting at the end of its line.
-  - The middle shows the loop with beat and bar lines. Each slice's waveform is outlined in cyan; the slice now playing turns amber, slices outside the region are dimmed, and playheads are white. Slice numbers run underneath.
-  - The bottom row shows each knob's value above it, in the knob's colour. With slices selected, it shows the selection's values.
-- **Selectors** (the left column; each value shows on the screen at the end of its line): MODE (Note or Loop), TAIL (Ring, Cut, Loop, Stretch), DIR (forward, reverse, ping-pong, random), SLICE (Off, Auto, 1/4 … 1/32) and FILTER (off, low-pass, band-pass, high-pass).
-- **Knobs**, each with a CV amount (the small black knob) and a CV jack beneath it: START (start slice), LENGTH (slices per phrase), PITCH, DECAY, CUTOFF, RES and LEVEL.
-- **Inputs**: V/OCT, GATE, CLOCK, RUN and RESET. **Outputs**: L, R, SLICE, TRIG and EOC.
+- **Display** across the top: the file row, the loop with its slices, and the slice parameters (DESIGN §15.2). It stays dark on both panel themes and takes its colours from one accent hue: right-click → **Display → Colour** offers the twelve hues of the colour wheel, red by default. The waveform is coloured by its spectrum: red where it is mostly bass (below 250 Hz), green for the mids and blue for the highs (above 4 kHz), mixed in proportion. **Display → Waveform → Per-slice palette** colours whole slices from four hues around the accent instead.
+- **Eight knob columns**, each knob above its jack: RATE over CLOCK, MULT over RESET, PATTERN over SLT/PAT, LENGTH over LEN CV, PITCH over V/OCT, OFFSET over OFS CV, RATCHET over RAT CV, and REPEAT over REP CV.
+- **INDEX** above **GATE**, beside the columns.
+- **Outputs** in the black box: PAT, TRIG, CV A and CV B on top; L, R, SLICE and END below. The dotted line from PAT to INDEX shows the normal, and disappears when INDEX is patched.
 
 Everything else is in the right-click menu.
 
 ## Editing slices on the display
 
-- **Select**: click a slice to select it, and click it again to deselect it. Shift- or Ctrl-click adds a slice to the selection or removes it. Click the header or the slice numbers to clear the selection.
-- **Move a boundary**: drag it. It snaps to the slicing grid; hold Alt for free movement.
-- **Add or delete**: double-click to add a slice (snapped the same way). Ctrl-double-click a boundary to delete it.
-- **Trim**: a selected slice shows two white triangles along its bottom edge. Drag them to set the slice's own start and end trim.
-- **Region**: drag the amber tabs at the top corners of the bracket to choose which slices are reachable.
-- **Zoom and scroll**: the scroll wheel zooms around the pointer, and dragging with the middle button scrolls. A bar along the bottom shows where you are.
+The **LOOP** lane shows the whole loop cut into numbered slices.
+
+- **Select**: click a slice to select it, and click it again to deselect it. Shift- or Ctrl-click adds a slice to the selection or removes it. Click the header or the space above the lane to clear the selection.
+- **Move an edge**: drag it. It snaps to the slicing grid; hold Alt for free movement. A selected slice shows a handle on each edge.
+- **Split and merge**: double-click to split a slice at the pointer (snapped the same way). Ctrl-double-click an edge to merge the slices on either side.
+- **Mute**: press M over the display to mute or unmute the selected slices (or the one under the pointer), or right-click a slice. A muted slice is hatched and marked M.
+- **Loop points**: a selected slice shows the loop its tail plays as a bracket along the bottom: faint while it is automatic, solid once you set it. Drag the bracket's square handles to set it; right-click → **Reset loop points** goes back to automatic.
+- **Zoom and scroll**: the scroll wheel zooms around the pointer, and dragging with the middle button scrolls. A bar above the lane shows where you are.
 - Every edit can be undone with Rack's Undo.
+
+### The parameter strip
+
+Under the lane, the strip shows each slice's value for the tab chosen above it: **PITCH** (semitones), **LOOP** (the tail's loop length in ms, or AUTO), **LEVEL** (dB), **DECAY** (100% rings out in full), **CV A** and **CV B** (volts, on the outputs of the same name). Drag a slice's value up or down to change it; Shift drags finely. With several slices selected, dragging any of them moves them all by the same amount. Double-click resets the value.
 
 ### Slice edit: the knobs on selected slices
 
-While slices are selected, PITCH, DECAY, CUTOFF, RES and LEVEL edit those slices instead of the whole module. Each knob jumps to the selection's average, and an amber ring shows the range from the lowest to the highest selected slice. Turning a knob moves every selected slice by the same amount, so their differences are kept. Shift-click a knob to set all selected slices to their average first. When you clear the selection, the knobs go back to their global settings. CV always modulates the global settings, and the patch always saves the global values.
+While slices are selected, PITCH edits those slices instead of the whole module. It jumps to the selection's average, and an amber ring shows the range from the lowest to the highest selected slice. Turning it moves every selected slice by the same amount, so their differences are kept. Shift-click it to set all selected slices to their average first. When you clear the selection, it goes back to the global setting. V/OCT always adds to the global setting, and the patch always saves the global value.
 
-## Playing slices
+### The PATTERN lane
 
-- Each trigger plays **LENGTH** slices. Each slice starts on its own beat position, scaled to the current tempo. Pitch is independent of tempo.
-- A gate held past the first slice keeps repeating the phrase, up to **Loop count** passes (right-click → **Playback**; ∞ by default). Releasing it finishes the current slice.
-- **DIR**: forward, reverse, ping-pong (alternating passes) or random.
-- **DECAY** sets how long each slice takes to fade to silence, from 20 ms to 5 s; fully clockwise (*Full*) lets each slice play out. The fade restarts on each slice; set **Retrigger** to *Each note* (right-click → **Playback**) to run it once per triggered phrase instead.
-- **Per-slice settings** add to the knobs: a slice's own pitch, decay, level, cutoff and resonance are offsets on top of the knob and CV values. Pitch, level, cutoff and resonance follow knob and CV changes while a slice plays, with a 5 ms glide.
+Below the strip, a step ruler and the **PATTERN** lane show the pattern being edited: the one chosen with the **PAT 1–8** buttons at the right of the tab row. The shown pattern is filled; patterns with content are outlined, and while a new one is queued, the one still playing is outlined in the second accent. The lane always shows whole bars, enough for the whole pattern.
 
-## Transport
+- **Place a clip**: drag a slice down from the LOOP lane and drop it on a step. A dashed outline shows where it lands.
+- **Move or delete a clip**: drag it sideways to another step, or drag it up or down out of the lane to delete it. Step 1 can't be empty: deleting its clip puts slice 1 back.
+- **Clip length**: drag a clip up or down (inside the lane) to set its length in quarters from ×0.25 to ×4. Past ×1 the tail is drawn hatched beyond the next clip.
+- **Pattern length**: drag the marker on the ruler.
+- Each clip shows the loop from its slice on to the next clip, so you see what will play. The white line is the playhead.
 
-Set **MODE** to *Loop* to play the region continuously on the clock instead of on gates; the display header shows LOOP MODE. It starts at the START slice and keeps each slice's own timing, so it stays in step with the bar however the clock moves. **DIR** and **Loop count** work per pass through the region. GATE is ignored. V/OCT shifts which slice sounds in each slot by one slice per semitone, for beat-repeat and re-chop effects; each poly V/OCT channel runs its own copy.
+### PLAY mode
 
-RUN is a gate: high runs the loop, and its rising edge restarts it at the start slice. Unpatched means always running. RESET restarts at the start slice on the next clock pulse (at once with no clock). Right-click → **Transport** sets the **Bar length** (from the loop's meter by default) and **Bars per cycle**, which restarts the loop automatically every N bars (∞ = only on RESET).
+The **EDIT / PLAY** switch at the left of the tab row swaps the ruler and PATTERN lane for eight **slot pads** in two rows of four. Each pad shows its slot number, file name and the whole loop in miniature. The playing pad is outlined with ▶ and shows its playhead; a pad waiting for its launch point has a dashed outline and NEXT; an empty pad says *empty*. Click a pad to queue that slot (it starts at its pattern's **Start at** point, see below) and to open it for editing above; the edited slot is underlined. With an empty slot open, click the display to load a file into it.
+
+## Playing patterns
+
+From 2.14 Spools is a slice-pattern sequencer (DESIGN §15). Playback always runs; RESET restarts the pattern at step 1.
+
+- **Steps.** A pattern is 1–64 steps on its own grid, 1/16 by default (1 bar down to 1/64; see *Pattern options*). The base tempo is **CLOCK** when patched, otherwise the **internal tempo** (the first loaded loop's BPM; right-click → **Internal tempo** to type, halve, double or tap it). **RATE** multiplies it smoothly from ×1/4 to ×4 (×1 at the centre) and **MULT** in powers of two from ×1/8 to ×8, with or without CLOCK.
+- **Clips.** Each step can hold a clip: a slice to start there. A clip plays the loop from its slice onward, each later slice starting at its own place in the loop, and carries on (wrapping round the loop) until the next clip starts. A new pattern is slice 1 on step 1, so the loop simply plays through. The pattern editor arrives in 2.16.
+- **GATE and INDEX.** A rising edge on GATE starts the slice that INDEX picks: C4 (0 V) is slice 1, and each semitone is one slice, wrapping both ways. Unpatched, GATE takes the pattern's own step triggers and INDEX takes **PAT**, the pattern's slice index. Patch INDEX through other modules (a quantizer, sample and hold, a random source) to change which slice each step plays; the step's trigger then waits 1 ms so the chain can answer.
+- **Length.** Each clip has a length (1.0 by default), multiplied by **Step length** (0.25–4; LEN CV adds 1.0 per volt). At 1.0 a clip plays until the next one starts; below 1.0 it fades out early. Above 1.0 it rings on under the next clip as a tail: the slice that was sounding loops between its loop points, with a short crossfade, for the extra part of the gap, while the next clip plays normally. Four voices play at once; a fifth clip takes over the oldest tail.
+- **Patterns and slots.** Each of the eight slots has its own loop and eight patterns. The **Pattern** knob picks the playing slot's pattern; a new pattern starts at its **Start at** point, or at once on RESET. **SLT/PAT**, when patched, picks both at 1 V/oct from C4: the octave is the slot (C4 slot 1 … C11 slot 8) and the semitone within it the pattern (C = 1 … G = 8, higher notes stay on 8), with the knob added to the semitone. Empty slots are skipped to the next filled one above. A new slot starts at the **Start at** point of the pattern it switches to. An empty slot plays silence but keeps its clock, so END keeps time. Right-click → **Clear slot** empties the slot being edited. The slot pads and pattern buttons arrive with the display in 2.16.
+- **Pitch is independent of tempo.** PITCH plus V/OCT sets it, and a slice's own pitch adds to that.
+- **Muted slices** play silently: TRIG, SLICE and the CV outputs still follow them.
+- **OFFSET** (plus OFS CV, 20 % per volt, plus the pattern's own offset) shifts where the pattern reads by up to one whole cycle either way, all the time, so turning it scrubs through the pattern.
+
+### Pattern options
+
+Each pattern has its own options (DESIGN §16.3), set on the **OPTS** tab. The defaults play as before.
+
+- **Grid**: the step size, 1 bar, 1/2, 1/4, 1/8, 1/12, 1/16 (default), 1/24, 1/32 or 1/64.
+- **Start at**: when the pattern starts after a switch to it, from the Pattern knob, SLT/PAT, a pad or an end action: *now*, on the next 1/32, 1/16, 1/8, 1/4 or 1/2 bar, on the next 1, 2 or 4 bars, or at the *pattern end* (default). The incoming pattern's setting decides.
+- **Start from**: *Restart* (default) begins at step 1. *Continue* picks up the beat position the outgoing pattern had reached, wrapped to this pattern's length, so you can cut between loops without them starting over. The clip under that point starts with the slice that covers it.
+- **Loop**: a step range and a count. Play runs from step 1; at the end of the range it jumps back to the range's start until the range has played *count* times (or forever at ∞), then plays on to the end.
+- **End action**: at the pattern end, *repeat* (default), go to the *next*, *previous*, *first* or a *random* pattern with clips, go to *pattern 1–8*, or *stop* (silence until RESET or a new pattern). It fires with the **end chance**; otherwise the **alternate action** fires. A pattern queued from the knob, SLT/PAT or a pad wins over the end action.
+- **Step chance** multiplies every clip's own chance; a clip that doesn't fire leaves the previous one playing.
+- **Ratchets.** Each clip has a chance (0–100 %), a ratchet rate (×1, ×2, ×3, ×4, ×6 or ×8 hits per step) and a repeat count (1–16 hits, 1 = no ratchet). Each hit restarts the clip's slice and fires TRIG; the last hit plays on normally until the next clip. Hits that don't fit in the step run on into the following ones, until the next clip that fires. **RATCHET** (plus RAT CV, one position per volt) moves every clip's rate up or down the list, and **REPEAT** (plus REP CV, one hit per volt) adds to every count; both are read as a clip starts.
+- **Offsets** to PITCH (semitones, added), LENGTH (multiplied), OFFSET (added), MULT (steps, added) and RATE (octaves, added) apply while the pattern plays.
+
+### The OPTS tab
+
+**OPTS**, after CV B in the tab row, swaps the LOOP and PATTERN lanes for the shown pattern's options (it switches the display to EDIT).
+
+- **Settings**, in four columns: GRID, STEPS, START AT, START FROM; LOOP FROM, LOOP TO, LOOPS, STEP CHANCE; END, END CHANCE, ALT, MULT; PITCH, LENGTH, OFFSET, RATE. Drag a value up or down, scroll over it, or click it for a list. Double-click resets it. Values away from their default are drawn in the second accent.
+- **Operations** at the right: **COPY TO** (any pattern of any loaded slot), **CLEAR** (back to slice 1 on step 1, keeping the options), **REVERSE** (the clips' spans in reverse order), **ROTATE ◀ ▶** (one step, wrapping; step 1 keeps the clip that runs over it) and **SHUFFLE** (which slice sits on each clip step).
+- **Step strip** along the bottom: CHANCE, RATE and REPEAT for each clip, as bars with their values where there's room. Drag or scroll a bar to change it; double-click resets it. While the pattern plays, its current step is outlined.
+
+Every change is one undo step.
 
 ## Tail modes
 
-The **TAIL** selector decides what a slice does when its time slot and its audio differ in length.
+Right-click → **Playback → Tail** decides what a slice does when its time slot and its audio differ in length.
 
 - **Ring**: the slice plays to its end, or until the next slice starts.
 - **Cut**: the slice stops at the end of its slot, with a short fade.
@@ -79,38 +125,41 @@ Right-click → **Loop tempo** sets the loop's own tempo, which fixes where each
 
 ## Auto-slice
 
-The **SLICE** selector picks how plain audio is cut when it loads: *Off* (one slice), *Auto* (at each detected hit) or a 1/4 … 1/32 grid. Turning it re-slices the loaded loop, REX and Acidized files included, as one undo step. Right-click → **Slicing** has **Sensitivity** (higher finds quieter hits), **Grid snap** (moves each hit toward its nearest grid line) and **Re-slice now**, which applies the current settings to the loaded loop, REX and Acidized files included. Re-slicing resets per-slice settings.
+Right-click → **Slicing → Slice on load** picks how plain audio is cut when it loads: *Off* (one slice), *Auto* (at each detected hit) or a 1/4 … 1/32 grid. Changing it re-slices the loaded loop, REX and Acidized files included, as one undo step. Right-click → **Slicing** has **Sensitivity** (higher finds quieter hits), **Grid snap** (moves each hit toward its nearest grid line) and **Re-slice now**, which applies the current settings to the loaded loop, REX and Acidized files included. Re-slicing resets per-slice settings.
 
 ## Sidecar files
 
-Spools keeps a loop's slices in a small file next to it, named after the audio with `.spools.json` added (`amen.wav.spools.json`). It holds the slice points, per-slice settings, tempo, crop and region. It is written a second after a loop is auto-sliced or its slices are edited (undo included), and the next time that loop loads, from any patch, its slices come from there first. If the audio file has changed since, the sidecar is ignored.
+Spools keeps a loop's slices in a small file next to it, named after the audio with `.spools.json` added (`amen.wav.spools.json`). It holds the slice points, per-slice settings, tempo, crop and region, from 2.14.6 the loop's eight patterns, and from 2.17.2 their options, chances and ratchets, so your chops follow the file into other patches. Older sidecars still load. It is written a second after a loop is auto-sliced or its slices are edited (undo included), and the next time that loop loads, from any patch, its slices come from there first. If the audio file has changed since, the sidecar is ignored.
 
 If the folder can't be written to, the header shows **RO** and nothing is saved there; the patch still keeps everything. Right-click → **Engine** → **Write sidecar files** turns writing off.
 
 ## Inputs
 
-Every input is polyphonic; channel *n* drives voice *n*. Each knob's CV jack is scaled by the small knob beside it.
+The filter, decay, level, start, length and run controls of 2.13 and earlier are gone, and cables to their jacks are dropped from old patches.
 
 | Input | |
 |---|---|
-| V/OCT | slice offset: C4 (0 V) plays the start slice, each semitone moves one slice |
-| GATE | starts a phrase on the rising edge; holding it repeats the phrase |
+| GATE | starts the slice INDEX picks on the rising edge; unpatched: the pattern's steps |
+| INDEX | slice, 1 V/oct from C4 = slice 1, wrapping; unpatched: PAT |
 | CLOCK | tempo, at the clock resolution set in the menu |
-| RUN, RESET | loop-mode transport (see [Transport](#transport)) |
-| START, LENGTH | start slice (10 V spans the region), length (6.4 slices per volt) |
-| PITCH | 1 V/oct |
-| DECAY | 10 V spans the whole range |
-| CUTOFF, RES | 1 V/oct; 10 V = full resonance |
-| LEVEL | 10 V adds +2 to the level knob's 0..1 range |
+| RESET | restarts the pattern at step 1, starting any queued pattern or slot at once |
+| V/OCT | pitch, 1 V/oct, added to PITCH |
+| SLT/PAT | slot (octave) and pattern (semitone) from C4 |
+| LEN CV | adds 1.0 to LENGTH per volt |
+| OFS CV | adds 20 % of a pattern cycle to OFFSET per volt |
+| RAT CV | shifts every clip's ratchet rate one position per volt |
+| REP CV | adds one ratchet hit per volt |
 
 ## Outputs
 
 | Output | |
 |---|---|
-| L, R | audio, ±5 V, polyphonic |
-| SLICE | index of the playing slice at 1/12 V per slice, so it can feed V/OCT directly |
-| TRIG | 1 ms pulse at each slice start |
-| EOC | 1 ms pulse at the end of each phrase pass |
+| L, R | audio, ±5 V; a mono file goes to both |
+| PAT | the pattern's slice index, 1 V/oct from C4 = slice 1, normalled into INDEX; changes only on steps that hold a clip |
+| SLICE | index of the slice playing (after the INDEX chain), same scale; holds between slices |
+| TRIG | 1 ms pulse at each slice start, muted slices included |
+| END (takes over EOC's cables) | 1 ms pulse each time the pattern wraps |
+| CV A, CV B | the playing slice's own CV values, ±10 V; hold between slices |
 
 ## Engine
 
@@ -119,6 +168,8 @@ Every input is polyphonic; channel *n* drives voice *n*. Each knob's CV jack is 
 ## Saving
 
 The patch stores the slice map and per-slice settings, and they take precedence over a sidecar file. Patches from before 2.12 load with their slices and per-slice settings; settings for controls that no longer exist are dropped. With **Embed audio in patch** on (the default), the cropped loop (up to 5 minutes) is saved inside the patch too, so it opens on another machine without the original file.
+
+From 2.14 Spools has eight loop slots, each with its own file, slices, per-slice settings and eight patterns, and the patch stores all of them with each slot's audio embedded separately. Slots, patterns and their controls arrive over 2.14–2.16 (DESIGN §15); until then the panel shows and plays slot 1. Patches from 2.13 and earlier load into slot 1.
 
 ## Supported files
 

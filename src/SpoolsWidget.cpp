@@ -8,7 +8,12 @@ using namespace layout;
 
 namespace {
 
-NVGcolor ink() { return settings::preferDarkPanels ? nvgRGB(0xe8, 0xe8, 0xe8) : nvgRGB(0x2a, 0x2a, 0x2a); }
+struct Ink { NVGcolor text, sub; };
+Ink ink() {
+	return settings::preferDarkPanels ? Ink{nvgRGB(0xee, 0xf0, 0xf4), nvgRGB(0xa9, 0xad, 0xb8)} : Ink{nvgRGB(0x1c, 0x1c, 0x1e), nvgRGB(0x55, 0x57, 0x5c)};
+}
+
+std::shared_ptr<window::Font> panelFont() { return APP->window->loadFont(asset::system("res/fonts/Nunito-Bold.ttf")); }
 
 void circle(NVGcontext* vg, float x, float y, float r, NVGcolor c) {
 	nvgBeginPath(vg);
@@ -21,11 +26,11 @@ void circle(NVGcontext* vg, float x, float y, float r, NVGcolor c) {
 void shadow(NVGcontext* vg, float x, float y, float w, float h, float r, float blur, float alpha) {
 	nvgBeginPath(vg);
 	nvgRect(vg, x - blur * 2, y - blur * 2 + 2, w + blur * 4, h + blur * 4);
-	nvgFillPaint(vg, nvgBoxGradient(vg, x, y + 2, w, h, r, blur * 2, nvgRGBAf(0, 0, 0, alpha), nvgRGBAf(0, 0, 0, 0)));
+	nvgFillPaint(vg, nvgBoxGradient(vg, x, y + 1.5f, w, h, r, blur * 2, nvgRGBAf(0, 0, 0, alpha), nvgRGBAf(0, 0, 0, 0)));
 	nvgFill(vg);
 }
 
-// The panel, drawn in NanoVG: background, title, LCD bezel, leader lines and the output box.
+// The panel, drawn in NanoVG: background, title, the display's shadow, column rules and the output box.
 struct PanelBackground : widget::Widget {
 	PanelBackground() { box.size = Vec(kWidth, kHeight); }
 	void draw(const DrawArgs& args) override {
@@ -33,107 +38,127 @@ struct PanelBackground : widget::Widget {
 		const bool dark = settings::preferDarkPanels;
 		nvgBeginPath(vg);
 		nvgRect(vg, 0, 0, kWidth, kHeight);
-		nvgFillColor(vg, dark ? nvgRGB(0x2a, 0x2a, 0x2b) : nvgRGB(0xec, 0xeb, 0xe8));
-		nvgFill(vg);
-		nvgBeginPath(vg);
-		nvgRect(vg, 0.5f, 0.5f, kWidth - 1, kHeight - 1);
-		nvgStrokeColor(vg, dark ? nvgRGB(0x3a, 0x3a, 0x3b) : nvgRGB(0xcf, 0xce, 0xcb));
-		nvgStrokeWidth(vg, 1);
-		nvgStroke(vg);
-
-		// Leader lines: selectors into the LCD's gutter, LCD values down to their knobs.
-		nvgBeginPath(vg);
-		for (int i = 0; i < kSelectors; i++) {
-			nvgMoveTo(vg, kSelX + kSelRadius + 3, selY(i) + 2);
-			nvgLineTo(vg, kLcdL, selY(i) + 2);
-		}
-		for (int i = 0; i < kKnobs; i++) {
-			nvgMoveTo(vg, knobX(i), kLcdB);
-			nvgLineTo(vg, knobX(i), kLeadEndY);
-		}
-		nvgStrokeColor(vg, dark ? nvgRGB(0x5a, 0x5a, 0x5c) : nvgRGB(0xa9, 0xa9, 0xa6));
-		nvgStrokeWidth(vg, 1);
-		nvgStroke(vg);
-
-		shadow(vg, kLcdL, kLcdT, kLcdR - kLcdL, kLcdB - kLcdT, 8, 4, 0.45f);
-		nvgBeginPath(vg);
-		nvgRoundedRect(vg, kLcdL, kLcdT, kLcdR - kLcdL, kLcdB - kLcdT, 8);
-		nvgFillColor(vg, nvgRGB(0x1b, 0x1b, 0x1d));
+		nvgFillColor(vg, dark ? nvgRGB(0x2a, 0x2c, 0x31) : nvgRGB(0xee, 0xee, 0xec));
 		nvgFill(vg);
 
-		shadow(vg, kOutBoxL, kOutBoxT, kOutBoxR - kOutBoxL, kOutBoxB - kOutBoxT, 7, 3, 0.35f);
+		shadow(vg, kDisplayL, kDisplayT, kDisplayR - kDisplayL, kDisplayB - kDisplayT, 8, 2, dark ? 0.55f : 0.28f);
+		shadow(vg, kOutBoxL, kOutBoxT, kOutBoxR - kOutBoxL, kOutBoxB - kOutBoxT, 7, 2, dark ? 0.55f : 0.28f);
 		nvgBeginPath(vg);
 		nvgRoundedRect(vg, kOutBoxL, kOutBoxT, kOutBoxR - kOutBoxL, kOutBoxB - kOutBoxT, 7);
-		nvgFillColor(vg, dark ? nvgRGB(0x1c, 0x1c, 0x1d) : nvgRGB(0x2b, 0x2b, 0x2d));
+		nvgFillColor(vg, dark ? nvgRGB(0x14, 0x15, 0x18) : nvgRGB(0x1a, 0x1a, 0x1c));
 		nvgFill(vg);
 
-		std::shared_ptr<window::Font> font = APP->window->loadFont(asset::system("res/fonts/Nunito-Bold.ttf"));
+		nvgBeginPath(vg);
+		for (int i = 0; i < kColumns; i++) {
+			nvgMoveTo(vg, columnX(i), kKnobY + kKnobRadius + 4);
+			nvgLineTo(vg, columnX(i), kJackLabelY - 11);
+		}
+		nvgStrokeColor(vg, ink().sub);
+		nvgStrokeWidth(vg, 0.8f);
+		nvgStroke(vg);
+
+		std::shared_ptr<window::Font> font = panelFont();
 		if (!font) return;
 		nvgFontFaceId(vg, font->handle);
-		nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE);
-		nvgFontSize(vg, 22);
-		nvgFillColor(vg, ink());
-		nvgText(vg, kWidth / 2, 27, "spools", nullptr);
+		nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE);
+		nvgFontSize(vg, 18);
+		nvgTextLetterSpacing(vg, 0.5f);
+		nvgFillColor(vg, ink().text);
+		nvgText(vg, 20, 24, "SPOOLS", nullptr);
+		nvgTextAlign(vg, NVG_ALIGN_RIGHT | NVG_ALIGN_BASELINE);
 		nvgFontSize(vg, 11);
-		nvgFillColor(vg, dark ? nvgRGB(0x9a, 0x9a, 0x9a) : nvgRGB(0x7a, 0x7a, 0x78));
-		nvgText(vg, kWidth / 2, kHeight - 6, "un1tz3r0", nullptr);
+		nvgTextLetterSpacing(vg, 0);
+		nvgFillColor(vg, ink().sub);
+		nvgText(vg, kWidth - 20, 24, "un1tz3r0", nullptr);
 	}
 };
 
-struct Label { float x, y; const char* text; int align = NVG_ALIGN_CENTER; bool onDark = false; };
+struct Label { float x, y; const char* text; bool onDark = false; };
 
 // Panel text drawn with NanoVG, so it stays crisp at any zoom.
 struct PanelLabels : widget::TransparentWidget {
 	std::vector<Label> labels;
 	void draw(const DrawArgs& args) override {
-		std::shared_ptr<window::Font> font = APP->window->loadFont(asset::system("res/fonts/Nunito-Bold.ttf"));
+		std::shared_ptr<window::Font> font = panelFont();
 		if (!font) return;
 		nvgFontFaceId(args.vg, font->handle);
 		nvgFontSize(args.vg, 11.f);
 		nvgTextLetterSpacing(args.vg, 0.3f);
+		nvgTextAlign(args.vg, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE);
 		for (auto& l : labels) {
-			nvgTextAlign(args.vg, l.align | NVG_ALIGN_BASELINE);
-			nvgFillColor(args.vg, l.onDark ? nvgRGB(0xee, 0xee, 0xee) : ink());
+			nvgFillColor(args.vg, l.onDark ? nvgRGB(0xf2, 0xf2, 0xf2) : ink().text);
 			nvgText(args.vg, l.x, l.y, l.text, nullptr);
 		}
 	}
 };
 
-// A knob with a dark rim and a coloured cap, drawn in NanoVG like the author's other modules.
-struct PastelKnob : app::Knob {
-	NVGcolor cap = nvgRGB(0xe9, 0xe9, 0xe6);
-	float radius = kKnobRadius;
-	PastelKnob() {
+// The dotted line from PAT to INDEX: the normal that feeds the pattern's slice index back in. Hidden while
+// INDEX is patched.
+struct NormalLine : widget::TransparentWidget {
+	Spools* module = nullptr;
+	void draw(const DrawArgs& args) override {
+		if (module && module->inputs[Spools::INDEX_INPUT].isConnected()) return;
+		NVGcontext* vg = args.vg;
+		const float h = spools::accentHue(module ? module->accent.load() : 0);
+		const NVGcolor c = theme::nvg(settings::preferDarkPanels ? spools::hsl(h, 80, 66) : spools::hsl(h, 75, 42));
+		const float x0 = outX(0) - kJackRadius - 2, x1 = kIndexX + kJackRadius + 2;
+		nvgBeginPath(vg);
+		for (float x = x0; x > x1 + 6; x -= 5.5f) {
+			nvgMoveTo(vg, x, kKnobY);
+			nvgLineTo(vg, std::max(x - 3, x1 + 6), kKnobY);
+		}
+		nvgStrokeColor(vg, c);
+		nvgStrokeWidth(vg, 1.4f);
+		nvgStroke(vg);
+		nvgBeginPath(vg);
+		nvgMoveTo(vg, x1, kKnobY);
+		nvgLineTo(vg, x1 + 6, kKnobY - 3.5f);
+		nvgLineTo(vg, x1 + 6, kKnobY + 3.5f);
+		nvgClosePath(vg);
+		nvgFillColor(vg, c);
+		nvgFill(vg);
+	}
+};
+
+// A white cap on a dark ribbed skirt, with the pointer on the skirt.
+struct PanelKnob : app::Knob {
+	PanelKnob() {
 		minAngle = -0.83f * M_PI;
 		maxAngle = 0.83f * M_PI;
-		setRadius(radius);
-	}
-	void setRadius(float r) {
-		radius = r;
-		box.size = Vec(2 * r + 6, 2 * r + 6);
+		box.size = Vec(2 * kKnobRadius + 6, 2 * kKnobRadius + 6);
 	}
 	void draw(const DrawArgs& args) override {
 		NVGcontext* vg = args.vg;
 		const Vec c = box.size.div(2);
-		const float r = radius;
+		const float r = kKnobRadius, rc = r * 0.66f;
 		nvgBeginPath(vg);
-		nvgCircle(vg, c.x, c.y + 2, r + 3);
-		nvgFillPaint(vg, nvgRadialGradient(vg, c.x, c.y + 2, r * 0.7f, r + 3, nvgRGBAf(0, 0, 0, 0.4f), nvgRGBAf(0, 0, 0, 0)));
+		nvgCircle(vg, c.x, c.y + 1.5f, r + 2.5f);
+		nvgFillPaint(vg, nvgRadialGradient(vg, c.x, c.y + 1.5f, r * 0.8f, r + 2.5f, nvgRGBAf(0, 0, 0, 0.45f), nvgRGBAf(0, 0, 0, 0)));
 		nvgFill(vg);
-		circle(vg, c.x, c.y, r, nvgRGB(0x16, 0x16, 0x17));
-		const float rc = r - std::max(2.5f, r * 0.2f);
-		circle(vg, c.x, c.y, rc, cap);
+		nvgBeginPath(vg);
+		nvgCircle(vg, c.x, c.y, r);
+		nvgFillPaint(vg, nvgLinearGradient(vg, 0, c.y - r, 0, c.y + r, nvgRGB(0x3b, 0x3b, 0x3e), nvgRGB(0x18, 0x18, 0x1a)));
+		nvgFill(vg);
+		nvgBeginPath(vg);
+		for (int i = 0; i < 24; i++) {
+			const float a = float(i) / 24 * 2 * float(M_PI);
+			nvgMoveTo(vg, c.x + std::cos(a) * (r - 1), c.y + std::sin(a) * (r - 1));
+			nvgLineTo(vg, c.x + std::cos(a) * (r - 3.2f), c.y + std::sin(a) * (r - 3.2f));
+		}
+		nvgStrokeColor(vg, nvgRGB(0x4a, 0x4a, 0x4e));
+		nvgStrokeWidth(vg, 1);
+		nvgStroke(vg);
 		nvgBeginPath(vg);
 		nvgCircle(vg, c.x, c.y, rc);
-		nvgFillPaint(vg, nvgRadialGradient(vg, c.x - rc * 0.3f, c.y - rc * 0.35f, 0, rc, nvgRGBAf(1, 1, 1, 0.22f), nvgRGBAf(1, 1, 1, 0)));
+		nvgFillPaint(vg, nvgRadialGradient(vg, c.x - rc * 0.1f, c.y - rc * 0.24f, 0, rc * 1.4f, nvgRGB(0xff, 0xff, 0xff), nvgRGB(0xdc, 0xdc, 0xdc)));
 		nvgFill(vg);
 		ParamQuantity* q = getParamQuantity();
 		const float a = minAngle + (q ? q->getScaledValue() : 0.5f) * (maxAngle - minAngle) - float(M_PI) / 2;
 		nvgBeginPath(vg);
-		nvgMoveTo(vg, c.x + std::cos(a) * rc * 0.3f, c.y + std::sin(a) * rc * 0.3f);
-		nvgLineTo(vg, c.x + std::cos(a) * (rc - 1.5f), c.y + std::sin(a) * (rc - 1.5f));
-		nvgStrokeColor(vg, nvgRGB(0x1b, 0x1b, 0x1c));
-		nvgStrokeWidth(vg, r > 12 ? 2.4f : 2.f);
+		nvgMoveTo(vg, c.x + std::cos(a) * r * 0.7f, c.y + std::sin(a) * r * 0.7f);
+		nvgLineTo(vg, c.x + std::cos(a) * (r - 1.2f), c.y + std::sin(a) * (r - 1.2f));
+		nvgStrokeColor(vg, nvgRGB(0xff, 0xff, 0xff));
+		nvgStrokeWidth(vg, 2.4f);
 		nvgLineCap(vg, NVG_ROUND);
 		nvgStroke(vg);
 	}
@@ -168,22 +193,6 @@ struct SliceKnob : TBase {
 	}
 };
 
-bool editsSlices(int id) {
-	for (int p : {Spools::PITCH_PARAM, Spools::DECAY_PARAM, Spools::VOLUME_PARAM, Spools::CUTOFF_PARAM, Spools::RES_PARAM})
-		if (p == id) return true;
-	return false;
-}
-
-void chooseFile(Spools* module) {
-	auto l = module->loop();
-	std::string dir = l && !l->sourcePath.empty() ? system::getDirectory(l->sourcePath) : "";
-	osdialog_filters* filters = osdialog_filters_parse("Audio and loops:wav,aif,aiff,aifc,w64,flac,mp3,ogg,rx2,rex,rcy;All files:*");
-	char* path = osdialog_file(OSDIALOG_OPEN, dir.empty() ? nullptr : dir.c_str(), nullptr, filters);
-	osdialog_filters_free(filters);
-	if (!path) return;
-	module->load(path);
-	std::free(path);
-}
 
 // A text entry inside a menu: Enter applies it and closes the menu.
 struct MenuTextField : ui::TextField {
@@ -206,10 +215,11 @@ struct MenuTextField : ui::TextField {
 // Stays open, so you can click along with the loop.
 struct TapItem : ui::MenuItem {
 	Spools* m;
+	std::function<void(double)> set;
 	double bpm = 0;
 	void onAction(const ActionEvent& e) override {
 		bpm = m->tapTempo.tap(system::getTime());
-		if (bpm > 0) m->setLoopBpm(bpm);
+		if (bpm > 0) set(bpm);
 		e.context->consumed = false;
 	}
 	void step() override {
@@ -240,23 +250,40 @@ void cropMenu(Menu* menu, Spools* m) {
 	menu->addChild(createMenuItem("Whole file", "", [=] { m->setCrop({0, l->source->frames}); }));
 }
 
-void tempoMenu(Menu* menu, Spools* m) {
-	auto l = m->loop();
-	if (!l) return;
-	menu->addChild(createMenuLabel(l->bpmKnown ? "Loop BPM" : "Loop BPM (estimated)"));
-	menu->addChild(new MenuTextField(string::f("%.2f", l->bpm), [=](const std::string& t) {
+// A BPM: typed, halved, doubled or tapped.
+void bpmMenu(Menu* menu, Spools* m, std::string label, double bpm, std::function<void(double)> set) {
+	menu->addChild(createMenuLabel(label));
+	menu->addChild(new MenuTextField(string::f("%.2f", bpm), [=](const std::string& t) {
 		char* end = nullptr;
 		double v = std::strtod(t.c_str(), &end);
-		if (end != t.c_str()) m->setLoopBpm(v);
+		if (end != t.c_str()) set(v);
 	}));
-	menu->addChild(createMenuItem("Halve", string::f("%.2f", l->bpm / 2), [=] { m->setLoopBpm(l->bpm / 2); }));
-	menu->addChild(createMenuItem("Double", string::f("%.2f", l->bpm * 2), [=] { m->setLoopBpm(l->bpm * 2); }));
+	menu->addChild(createMenuItem("Halve", string::f("%.2f", bpm / 2), [=] { set(bpm / 2); }));
+	menu->addChild(createMenuItem("Double", string::f("%.2f", bpm * 2), [=] { set(bpm * 2); }));
 	TapItem* tap = createMenuItem<TapItem>("Tap tempo");
 	tap->m = m;
+	tap->set = set;
 	menu->addChild(tap);
 }
 
+void tempoMenu(Menu* menu, Spools* m) {
+	auto l = m->loop();
+	if (!l) return;
+	bpmMenu(menu, m, l->bpmKnown ? "Loop BPM" : "Loop BPM (estimated)", l->bpm, [=](double v) { m->setLoopBpm(v); });
+}
 
+
+}
+
+void chooseFile(Spools* module) {
+	auto l = module->loop();
+	std::string dir = l && !l->sourcePath.empty() ? system::getDirectory(l->sourcePath) : "";
+	osdialog_filters* filters = osdialog_filters_parse("Audio and loops:wav,aif,aiff,aifc,w64,flac,mp3,ogg,rx2,rex,rcy;All files:*");
+	char* path = osdialog_file(OSDIALOG_OPEN, dir.empty() ? nullptr : dir.c_str(), nullptr, filters);
+	osdialog_filters_free(filters);
+	if (!path) return;
+	module->load(path);
+	std::free(path);
 }
 
 struct SpoolsWidget : ModuleWidget {
@@ -276,58 +303,55 @@ struct SpoolsWidget : ModuleWidget {
 		auto* labels = new PanelLabels;
 		labels->box.size = box.size;
 		using S = Spools;
-
-		const int selectors[kSelectors] = {S::MODE_PARAM, S::TAIL_PARAM, S::DIRECTION_PARAM, S::SLICE_PARAM, S::FILTER_TYPE_PARAM};
-		const char* selectorNames[kSelectors] = {"MODE", "TAIL", "DIR", "SLICE", "FILTER"};
-		for (int i = 0; i < kSelectors; i++) {
-			auto* k = createParamCentered<PastelKnob>(Vec(kSelX, selY(i)), module, selectors[i]);
-			k->setRadius(kSelRadius);
-			k->box.pos = Vec(kSelX, selY(i)).minus(k->box.size.div(2));
-			addParam(k);
-			labels->labels.push_back({kSelLabelX, selY(i) - 4, selectorNames[i], NVG_ALIGN_RIGHT});
-		}
-
-		struct Column { int param, att, input; const char* label; };
-		const Column cols[kKnobs] = {
-			{S::START_PARAM, S::START_ATT_PARAM, S::START_INPUT, "START"},
-			{S::LENGTH_PARAM, S::LENGTH_ATT_PARAM, S::LENGTH_INPUT, "LENGTH"},
-			{S::PITCH_PARAM, S::PITCH_ATT_PARAM, S::PITCH_INPUT, "PITCH"},
-			{S::DECAY_PARAM, S::DECAY_ATT_PARAM, S::DECAY_INPUT, "DECAY"},
-			{S::CUTOFF_PARAM, S::CUTOFF_ATT_PARAM, S::CUTOFF_INPUT, "CUTOFF"},
-			{S::RES_PARAM, S::RES_ATT_PARAM, S::RES_INPUT, "RES"},
-			{S::VOLUME_PARAM, S::VOLUME_ATT_PARAM, S::VOLUME_INPUT, "LEVEL"},
+		auto jack = [&](float x, float y, int id, bool out) {
+			if (out) addOutput(createOutputCentered<PJ301MPort>(Vec(x, y), module, id));
+			else addInput(createInputCentered<PJ301MPort>(Vec(x, y), module, id));
 		};
-		for (int i = 0; i < kKnobs; i++) {
-			const Vec at(knobX(i), kKnobY);
-			PastelKnob* k = editsSlices(cols[i].param) ? createParamCentered<SliceKnob<PastelKnob>>(at, module, cols[i].param)
-				: createParamCentered<PastelKnob>(at, module, cols[i].param);
-			k->cap = accent(i).cap;
-			addParam(k);
-			labels->labels.push_back({knobX(i), kKnobLabelY, cols[i].label});
-			addParam(createParamCentered<Trimpot>(Vec(knobX(i) - 13, kCvY), module, cols[i].att));
-			addInput(createInputCentered<ThemedPJ301MPort>(Vec(knobX(i) + 11, kCvY), module, cols[i].input));
-		}
 
-		const struct { int id; const char* label; Vec at; } ins[] = {
-			{S::VOCT_INPUT, "V/OCT", Vec(40, 240)}, {S::GATE_INPUT, "GATE", Vec(40, 286)},
-			{S::CLOCK_INPUT, "CLOCK", Vec(30, kBottomY)}, {S::RESET_INPUT, "RESET", Vec(74, kBottomY)}, {S::RUN_INPUT, "RUN", Vec(118, kBottomY)},
+		const struct { int knob, input; const char *knobLabel, *jackLabel; } cols[kColumns] = {
+			{S::RATE_PARAM, S::CLOCK_INPUT, "RATE", "CLOCK"},
+			{S::MULT_PARAM, S::RESET_INPUT, "MULT", "RESET"},
+			{S::PATTERN_PARAM, S::SLOT_PATTERN_INPUT, "PATTERN", "SLT/PAT"},
+			{S::STEP_LENGTH_PARAM, S::STEP_LENGTH_INPUT, "LENGTH", "LEN CV"},
+			{S::PITCH_PARAM, S::VOCT_INPUT, "PITCH", "V/OCT"},
+			{S::OFFSET_PARAM, S::OFFSET_INPUT, "OFFSET", "OFS CV"},
+			{S::RATCHET_PARAM, S::RATCHET_INPUT, "RATCHET", "RAT CV"},
+			{S::REPEAT_PARAM, S::REPEAT_INPUT, "REPEAT", "REP CV"},
 		};
-		for (auto& in : ins) {
-			addInput(createInputCentered<ThemedPJ301MPort>(in.at, module, in.id));
-			labels->labels.push_back({in.at.x, in.at.y - 20, in.label});
+		for (int i = 0; i < kColumns; i++) {
+			const float x = columnX(i);
+			const Vec at(x, kKnobY);
+			addParam(cols[i].knob == S::PITCH_PARAM ? createParamCentered<SliceKnob<PanelKnob>>(at, module, cols[i].knob)
+				: createParamCentered<PanelKnob>(at, module, cols[i].knob));
+			jack(x, kJackY, cols[i].input, false);
+			labels->labels.push_back({x, kKnobLabelY, cols[i].knobLabel});
+			labels->labels.push_back({x, kJackLabelY, cols[i].jackLabel});
 		}
-		const int outs[] = {S::LEFT_OUTPUT, S::RIGHT_OUTPUT, S::TRIG_OUTPUT, S::SLICE_OUTPUT, S::EOC_OUTPUT};
-		const char* outLabels[] = {"L", "R", "TRIG", "SLICE", "EOC"};
-		for (int i = 0; i < 5; i++) {
-			const float x = kOutBoxL + 30 + (kOutBoxR - kOutBoxL - 60) / 4 * float(i);
-			addOutput(createOutputCentered<ThemedPJ301MPort>(Vec(x, kBottomY), module, outs[i]));
-			labels->labels.push_back({x, kBottomLabelY, outLabels[i], NVG_ALIGN_CENTER, true});
-		}
+		jack(kIndexX, kKnobY, S::INDEX_INPUT, false);
+		jack(kIndexX, kJackY, S::GATE_INPUT, false);
+		labels->labels.push_back({kIndexX, kKnobLabelY, "INDEX"});
+		labels->labels.push_back({kIndexX, kJackLabelY, "GATE"});
+
+		auto* normal = new NormalLine;
+		normal->module = module;
+		normal->box.size = box.size;
+		addChild(normal);
+
+		const struct { int id; const char* label; } outs[2][4] = {
+			{{S::PAT_OUTPUT, "PAT"}, {S::TRIG_OUTPUT, "TRIG"}, {S::CV_A_OUTPUT, "CV A"}, {S::CV_B_OUTPUT, "CV B"}},
+			{{S::LEFT_OUTPUT, "L"}, {S::RIGHT_OUTPUT, "R"}, {S::SLICE_OUTPUT, "SLICE"}, {S::END_OUTPUT, "END"}},
+		};
+		for (int r = 0; r < 2; r++)
+			for (int c = 0; c < 4; c++) {
+				jack(outX(c), r ? kJackY : kKnobY, outs[r][c].id, true);
+				labels->labels.push_back({outX(c), r ? kJackLabelY : kKnobLabelY, outs[r][c].label, true});
+			}
 		addChild(labels);
 	}
 
 	void step() override {
 		if (auto* m = getModule<Spools>()) {
+			m->takeBrowse();
 			m->watchSliceSelector();
 			m->flushHistory();
 			m->syncSidecar();
@@ -341,12 +365,17 @@ struct SpoolsWidget : ModuleWidget {
 		auto* m = getModule<Spools>();
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuItem("Load sample…", "", [=] { chooseFile(m); }));
+		if (m) menu->addChild(createMenuItem(string::f("Clear slot %d", m->editSlot + 1), "", [=] { m->clearSlot(m->editSlot); }, !m->loop()));
 		menu->addChild(createSubmenuItem("Slice evenly", "", [=](Menu* sub) {
 			for (int n : {1, 2, 4, 8, 16, 32, 64})
 				sub->addChild(createMenuItem(string::f("%d slices", n), "", [=] { m->sliceEvenly(size_t(n)); }));
 		}));
 		menu->addChild(createSubmenuItem("Crop", "", [=](Menu* sub) { cropMenu(sub, m); }));
 		menu->addChild(createSubmenuItem("Loop tempo", "", [=](Menu* sub) { tempoMenu(sub, m); }));
+		if (m)
+			menu->addChild(createSubmenuItem("Internal tempo", string::f("%.1f BPM", m->internalBpm.load()), [=](Menu* sub) {
+				bpmMenu(sub, m, "BPM while CLOCK is unpatched", m->internalBpm, [=](double v) { m->internalBpm = clamp(float(v), 20.f, 400.f); });
+			}));
 		menu->addChild(new MenuSeparator);
 		appendSettingsMenus(menu, m);
 	}

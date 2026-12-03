@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 #include <set>
+#include <string>
 #include "color.hpp"
 
 using namespace spools;
@@ -29,4 +30,30 @@ TEST_CASE("slice hues are distinct and spread over the circle") {
 		CHECK(hues.size() == n);
 		if (n > 2) CHECK(std::fabs(sliceHue(0, n) - sliceHue(1, n)) > 0.3f);
 	}
+}
+
+TEST_CASE("every accent gives a legible dark display") {
+	CHECK(std::string(accentName(0)) == "Red");
+	for (int i = 0; i < kAccents; i++) {
+		const DisplayTheme t = displayTheme(accentHue(i));
+		CHECK(luminance(t.bg) < 0.02f);
+		CHECK(contrast(t.ink, t.bg) > 7);
+		CHECK(contrast(t.dim, t.bg) > 4.5f);
+		CHECK(contrast(t.onInk, t.on) > 3);
+		CHECK(contrast(t.alt, t.bg) > 4.5f);
+	}
+	const Rgb red = hsl(0, 100, 50);
+	CHECK(red.r == doctest::Approx(1));
+	CHECK(red.g == doctest::Approx(0));
+}
+
+TEST_CASE("spectral colours lean to the loudest band; the palette alternates") {
+	const Rgb low = spectralColour(1, 0.001f, 0), mid = spectralColour(0.01f, 1, 0.001f), high = spectralColour(0, 0.01f, 1);
+	CHECK(low.r > low.g);
+	CHECK(low.r > low.b);
+	CHECK(mid.g > mid.r);
+	CHECK(high.b > high.g);
+	CHECK(spectralColour(0, 0, 0).r >= 0.2f);
+	CHECK(slicePalette(355, 0).g != slicePalette(355, 1).g);
+	CHECK(slicePalette(355, 4).r == slicePalette(355, 0).r);
 }

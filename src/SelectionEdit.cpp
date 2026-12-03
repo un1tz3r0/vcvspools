@@ -15,15 +15,9 @@ struct Mapping {
 };
 
 float same(float v) { return v; }
-float volumeDb(float v) { return 20.f * std::log10(std::max(v, 1e-5f)); }
-float dbVolume(float db) { return std::pow(10.f, db / 20.f); }
 
 const Mapping kMappings[] = {
 	{Spools::PITCH_PARAM, &SliceParams::pitch, same, same},
-	{Spools::DECAY_PARAM, &SliceParams::decay, same, same},
-	{Spools::VOLUME_PARAM, &SliceParams::gain, volumeDb, dbVolume},
-	{Spools::CUTOFF_PARAM, &SliceParams::cutoff, same, same},
-	{Spools::RES_PARAM, &SliceParams::res, same, same},
 };
 
 const Mapping* mappingFor(int id) {

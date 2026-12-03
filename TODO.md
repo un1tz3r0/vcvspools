@@ -74,26 +74,34 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
   - [x] 2.13.2 Sidecar files: read with staleness check; debounced atomic writes on auto-slice and edits; read-only handling
   - [x] 2.13.3 Folder browser: ◂ ▸ spin buttons and ▾ dropdown, swap at the next phrase start
 
-- [ ] **2.14 Slots, patterns and the step sequencer** (DESIGN §15.3–15.4, 15.8)
-  - [ ] 2.14.1 Slot model: eight slots, each with a loop, per-slice values (pitch, loop points, level, decay, CV A/B, mute) and eight patterns; patch JSON; 2.13 patches load into slot 1
-  - [ ] 2.14.2 Pattern model and step clock: grid divisions, pattern length, clips (step, slice, length), the default pattern; RATE/MULT/CLOCK time base, RESET, END
-  - [ ] 2.14.3 Clip playback: play from the slice onward until the next clip; GATE samples INDEX; internal normals (PAT → INDEX, step trigger → GATE); held gate
-  - [ ] 2.14.4 Tails: clip length × LENGTH, tail looping between loop points with crossfade, LOOP offset, four voices with oldest-tail stealing
-  - [ ] 2.14.5 Switching: pattern changes at pattern end, slot launch at the chosen point (pattern end, bar, beat, immediately), SLT/PAT CV (octave = slot, semitone = pattern), file swap in a playing slot; *Clear slot*
-  - [ ] 2.14.6 Sidecar format v2 with patterns; read v1
+- [x] **2.14 Slots, patterns and the step sequencer** (DESIGN §15.3–15.4, 15.8)
+  - [x] 2.14.1 Slot model: eight slots, each with a loop, per-slice values (pitch, loop points, level, decay, CV A/B, mute) and eight patterns; patch JSON; 2.13 patches load into slot 1
+  - [x] 2.14.2 Pattern model and step clock: grid divisions, pattern length, clips (step, slice, length), the default pattern; RATE/MULT/CLOCK time base, RESET, END
+  - [x] 2.14.3 Clip playback: play from the slice onward until the next clip; GATE samples INDEX; internal normals (PAT → INDEX, step trigger → GATE); held gate
+  - [x] 2.14.4 Tails: clip length × LENGTH, tail looping between loop points with crossfade, LOOP offset, four voices with oldest-tail stealing
+  - [x] 2.14.5 Switching: pattern changes at pattern end, slot launch at the chosen point (pattern end, bar, beat, immediately), SLT/PAT CV (octave = slot, semitone = pattern), file swap in a playing slot; *Clear slot*
+  - [x] 2.14.6 Sidecar format v2 with patterns; read v1
 
-- [ ] **2.15 Panel and I/O** (DESIGN §15.1, 15.9)
-  - [ ] 2.15.1 Remove the §14 selectors, filter, START/DECAY/CUTOFF/RES/LEVEL knobs, RUN and EOC; new param and port ids; old patches keep their cables where a jack survives
-  - [ ] 2.15.2 40 HP NanoVG panel: six knob-over-jack columns, INDEX/GATE, the black output box, the PAT → INDEX normal line, light/dark
-  - [ ] 2.15.3 Outputs: PAT, TRIG, SLICE, CV A, CV B, END, L, R
+- [x] **2.15 Panel and I/O** (DESIGN §15.1, 15.9)
+  - [x] 2.15.1 Remove the §14 selectors, filter, START/DECAY/CUTOFF/RES/LEVEL knobs, RUN and EOC; new param and port ids; old patches keep their cables where a jack survives
+  - [x] 2.15.2 40 HP NanoVG panel: six knob-over-jack columns, INDEX/GATE, the black output box, the PAT → INDEX normal line, light/dark
+  - [x] 2.15.3 Outputs: PAT, TRIG, SLICE, CV A, CV B, END, L, R
 
-- [ ] **2.16 Display** (DESIGN §15.2, 15.5, 15.6)
-  - [ ] 2.16.1 Display theme: accent hue tokens, twelve accents in the menu, dark display on both panels
-  - [ ] 2.16.2 Spectral colouring: 3-band energy per mip bin on the worker; per-slice palette option
-  - [ ] 2.16.3 File row: ◀ ▶ with end-of-folder modes (wrap, stop, walk the tree), browse root, file popup, LOAD
-  - [ ] 2.16.4 LOOP lane editing: split, merge, edge drag, mute, loop-point handles; parameter strip with its six tabs
-  - [ ] 2.16.5 PATTERN lane: drag a slice onto a step, move and delete clips, clip length drag, end marker, scrolling, pattern buttons, playheads
-  - [ ] 2.16.6 PLAY mode: EDIT/PLAY toggle, eight slot pads with previews, playing and queued states
+- [x] **2.16 Display** (DESIGN §15.2, 15.5, 15.6)
+  - [x] 2.16.1 Display theme: accent hue tokens, twelve accents in the menu, dark display on both panels
+  - [x] 2.16.2 Spectral colouring: 3-band energy per mip bin on the worker; per-slice palette option
+  - [x] 2.16.3 File row: ◀ ▶ with end-of-folder modes (wrap, stop, walk the tree), browse root, file popup, LOAD
+  - [x] 2.16.4 LOOP lane editing: split, merge, edge drag, mute, loop-point handles; parameter strip with its six tabs
+  - [x] 2.16.5 PATTERN lane: drag a slice onto a step, move and delete clips, clip length drag, end marker, scrolling, pattern buttons, playheads
+  - [x] 2.16.6 PLAY mode: EDIT/PLAY toggle, eight slot pads with previews, playing and queued states
 
-- [ ] **2.17 Docs and checks**
-  - [ ] 2.17.1 Manual, README and panel screenshots for §15; legibility check at 100% zoom (DESIGN §8)
+- [x] **2.17 Pattern options, ratchets and tempo** (DESIGN §16)
+  - [x] 2.17.1 Tempo: RATE as a ×1/4–×4 multiplier on CLOCK or the internal tempo; right-click → Internal tempo; old RATE values migrate
+  - [x] 2.17.2 Pattern options and clip chance/rate/repeat in the model; patch JSON and sidecar v3
+  - [x] 2.17.3 Engine: per-pattern grid, start quantize, Restart/Continue, OFFSET (from LOOP's ids), step loop and count, end actions with chance and alternate, step chance, per-pattern offsets
+  - [x] 2.17.4 Ratchets: rate and repeat per clip, RATCHET/REPEAT knobs and CV
+  - [x] 2.17.5 48 HP panel with the RATCHET and REPEAT columns
+  - [x] 2.17.6 OPTS tab: settings, the step strip, and the pattern operations
+
+- [ ] **2.18 Docs and checks**
+  - [ ] 2.18.1 Manual, README and panel screenshots for §15–§16; legibility check at 100% zoom (DESIGN §8)

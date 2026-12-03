@@ -2,6 +2,127 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.17.6
+
+- **OPTS tab** (DESIGN §16.5): the shown pattern's options in four columns (drag, scroll, click for a list, double-click to reset), the operations COPY TO, CLEAR, REVERSE, ROTATE ◀ ▶ and SHUFFLE, and a step strip for each clip's CHANCE, ratchet RATE and REPEAT. Each change is one undo step.
+
+## 2.17.5
+
+- **The panel is 48 HP** (DESIGN §16.1): RATCHET over RAT CV and REPEAT over REP CV join the knob columns after OFFSET; the display widens with the panel, and INDEX/GATE and the outputs move right. Patches keep their cables; the module needs 8 HP more room in the rack.
+
+## 2.17.4
+
+- **Ratchets** (DESIGN §16.4): a clip with a repeat count above 1 hits that many times at its rate (×1–×8 per step), each hit restarting its slice and firing TRIG, the last playing on to the next clip. Hits run on past the step until the next clip fires.
+- **RATCHET** and **REPEAT** with **RAT CV** and **REP CV** shift every clip's rate and count; they get their panel places in 2.17.5.
+
+## 2.17.3
+
+- **Patterns play their options** (DESIGN §16.3): each pattern's own grid; **Start at** (now, 1/32 … 4 bars, or the pattern end) decides when a pattern or slot switched to it begins, replacing **Transport → Grid** and **Start a new slot**; **Continue** carries the beat position over from the outgoing pattern and starts mid-clip at the slice under it; the step loop range plays its count before going on; end actions (repeat, next, previous, first, random, pattern 1–8, stop) fire with their chance, else the alternate action; clip chance times step chance gates each clip; and the PITCH, LENGTH, OFFSET, MULT and RATE offsets apply.
+- **OFFSET** replaces LOOP on the same knob and jack (cables carry over): it shifts the pattern's read position by up to one cycle either way. Tails loop between each slice's own loop points.
+
+## 2.17.2
+
+- Patterns carry their options (DESIGN §16.3): grid, start point and mode, loop range and count, end and alternate actions with their chance, step chance, and offsets to PITCH, LENGTH, OFFSET, MULT and RATE. Clips carry a chance, a ratchet rate and a repeat count (§16.4). Nothing plays them yet; that arrives in 2.17.3–2.17.4.
+- Saved in the patch and in sidecar version 3; versions 1 and 2 still load.
+
+## 2.17.1
+
+- **RATE is now a tempo multiplier** (DESIGN §16.2), ×1/4 … ×4 with ×1 at the centre, applied on top of CLOCK or the internal tempo, never ignored.
+- **Internal tempo** (right-click): the tempo while CLOCK is unpatched. The first loaded loop sets it; type, halve, double or tap it.
+- Patches from 2.14–2.16 move their RATE BPM into the internal tempo and set RATE to ×1.
+
+## 2.16.6
+
+- **PLAY mode** (DESIGN §15.2): the EDIT/PLAY switch in the tab row swaps the PATTERN lane for eight slot pads with mini waveforms. Playing, queued (NEXT), edited and empty slots each look different; a click queues the slot and opens it for editing.
+- An empty slot can still be switched to PLAY and back, and its pads clicked.
+
+## 2.16.5
+
+- **PATTERN lane** (DESIGN §15.2): drag a slice from the LOOP lane onto a step to place a clip; drag a clip sideways to move it or out of the lane to delete it; drag it vertically to set its length; drag the ruler's end marker to set the pattern length. Clips preview the audio they play, with tails hatched past the next clip, and the playhead runs along the lane.
+- **Pattern buttons** PAT 1–8 in the tab row choose (and queue) the pattern to play and edit.
+- Every pattern edit is one undo step. The lane always fits the whole pattern, so it needs no scrolling.
+
+## 2.16.4
+
+- **The display's new layout** (DESIGN §15.2): file row, tab row, the **LOOP** lane and the **parameter strip**. The region bracket and trim handles of §14 are gone from the display (saved values still apply).
+- **LOOP lane**: numbered slices over the coloured waveform; split by double-click, merge with Ctrl-double-click, drag edges, M (or right-click) to mute, and drag the selected slice's loop-point bracket.
+- **Parameter strip** with six tabs, PITCH, LOOP, LEVEL, DECAY, CV A and CV B: drag a value to edit it (the whole selection moves together), double-click to reset.
+
+## 2.16.3
+
+- **File row** (DESIGN §15.5): a **LOAD** button beside the file name, and the folder (relative to the browse root) with the file's place in it. Clicking an empty display opens the file chooser too.
+- **Browsing → At the end of a folder**: *Wrap* (default), *Stop* or *Walk the tree*, which steps depth-first through the tree under the **browse root** (home by default; **Set browse root to this folder** in the same menu), skipping folders with no loops. The search runs on the worker thread, one folder at a time.
+
+## 2.16.2
+
+- **Spectral waveform** (DESIGN §15.6): each column of the waveform mixes red, green and blue by its energy below 250 Hz, between 250 Hz and 4 kHz, and above 4 kHz. The bands are computed once per crop on the worker, alongside the peaks.
+- **Display → Waveform → Per-slice palette** colours whole slices from four hues around the accent instead.
+- The playing slice glows; slices outside the region are dimmed.
+
+## 2.16.1
+
+- **Display colour**: the display's palette now comes from one accent hue. Right-click → **Display → Colour** picks one of the twelve colour-wheel hues; red is the default. The display stays dark on both panel themes, and every hue keeps its text above 7:1 contrast. The PAT → INDEX line on the panel follows the accent.
+
+## 2.15.3
+
+- **SLICE**, **CV A** and **CV B** now hold the last slice's values between slices and after a clip fades, instead of dropping to 0 V (DESIGN §15.1). An empty slot resets them.
+- The output table in the manual gives each jack's scale and behaviour.
+
+## 2.15.2
+
+- **New 40 HP panel** (DESIGN §15.1): the display across the top; six columns of a knob over its jack (RATE/CLOCK, MULT/RESET, PATTERN/SLT/PAT, LENGTH/LEN CV, PITCH/V/OCT, LOOP/LOOP CV); INDEX over GATE; and the black output box with PAT, TRIG, CV A, CV B, L, R, SLICE and END.
+- White knobs on dark ribbed skirts, silver jacks, and a dotted PAT → INDEX line that hides while INDEX is patched.
+- Patches saved with the 32 HP panel take more room; move neighbouring modules if they overlap.
+
+## 2.15.1
+
+- Removed the §14 controls (DESIGN §15.9): the MODE, DIR and FILTER selectors, the START, LENGTH, DECAY, CUTOFF, RES and LEVEL knobs with their CV amounts and jacks, RUN, and the Loop count and Bars per cycle settings. Cables to removed jacks are dropped from old patches.
+- **TAIL** and **SLICE** move to the menu: Playback → Tail and Slicing → Slice on load. Old patches keep their setting.
+- **V/OCT** is now the pitch input, added to PITCH.
+- **END** takes over the EOC jack's id, so old EOC cables carry on as end-of-pattern.
+
+## 2.14.6
+
+- Sidecar files are now version 2 and carry the loop's patterns, so a file's chops follow it into other patches. Version 1 sidecars still load.
+
+## 2.14.5
+
+- **Switching patterns and slots** (DESIGN §15.4). The **Pattern** knob queues a pattern for the playing slot; it starts at the pattern's end, or at once on RESET.
+- **SLT/PAT** input: 1 V/oct from C4, the octave picks the slot and the semitone the pattern (C–G = 1–8), plus the Pattern knob. Empty slots are skipped to the next filled one above.
+- A queued slot starts at the point chosen in **Transport → Start a new slot**: the pattern end (default), the next bar, the next beat, or immediately.
+- **Clear slot** in the context menu empties the edited slot. An empty slot plays silence and keeps its clock, so END keeps time.
+- A new file in a playing slot still waits for the pattern's end.
+
+## 2.14.4
+
+- **Clip lengths and tails** (DESIGN §15.3): a clip's length times **Step length** (0.25–4, plus LEN CV) decides how long it plays, as a multiple of the time to the next clip. Below 1.0 it fades out early. Above 1.0 its sounding slice keeps going under the next clip as a tail, looping between its loop points, and **Loop** (plus LOOP CV) slides the tail's loop window.
+- Four voices: the next clip takes a free voice or the oldest tail.
+- A slice that has only just ended can still become a tail; it comes back inside its loop instead of replaying its attack.
+
+## 2.14.3
+
+Playback is now the pattern engine (DESIGN §15.3). Note mode, Loop mode and polyphony are gone.
+
+- **Clips** play the loop from their slice onward, each later slice at its own place in the loop and wrapping, until the next clip starts. The default pattern just plays the loop through.
+- **GATE + INDEX**: a rising edge starts the slice INDEX picks (C4 = slice 1, one semitone per slice, wrapping). Unpatched, GATE takes the pattern's step triggers and INDEX takes the new **PAT** output; when INDEX is patched, the step trigger waits 1 ms so an outside chain can answer.
+- **Rate** (40–300 BPM, starting at the loop's tempo) and **Multiplier** (×1/8 … ×8) set the pattern speed; CLOCK overrides Rate. **Grid** in Transport sets the steps per bar.
+- New outputs **PAT**, **END**, **CV A** and **CV B**; EOC now fires at the end of the pattern. New inputs **INDEX** and the 2.14.4–2.14.5 jacks. None of them, nor Rate and Multiplier, have panel controls until 2.15.
+- Muted slices play silently.
+- Patches from 2.13 set Rate to their loop's tempo.
+
+## 2.14.2
+
+- Step clock for patterns (DESIGN §15.3): 16 steps per bar by default (8, 12, 16, 24 or 32), scaled by MULT from ×1/8 to ×8, following CLOCK or the RATE tempo. RESET goes back to step 1, and END fires each time the pattern wraps. Changing MULT or the grid never jumps the step. It drives playback from 2.14.3.
+
+## 2.14.1
+
+The start of the slice-pattern sequencer (DESIGN §15). Nothing changes on the panel yet.
+
+- **Eight loop slots.** Each holds its own file, slices, per-slice settings, patterns and embedded audio (`loop.wav` for slot 1, `slot2.wav` … `slot8.wav`). The panel still shows and plays slot 1. Undo, sidecar writes and slice analysis follow the slot they belong to.
+- **Patterns.** Each loop carries eight patterns of clips (step, slice, length) on a grid of 1–64 steps. A new pattern is slice 1 on step 1, so the loop plays straight through. Splitting, merging, cropping and re-slicing keep each clip on the slice that holds its old start; clips whose audio was cropped away are dropped.
+- **Per-slice CV A, CV B and mute** values, saved with the other per-slice settings (patch, sidecar and `spls` chunk).
+- Patches from 2.13 and earlier load into slot 1.
+
 ## 2.13.3
 
 - Folder browser in the screen's header: ◂ ▸ load the previous or next loop in the folder, and the file name opens a list of the folder's loops (natural order, split into submenus when long). The header shows the file's place in the folder.

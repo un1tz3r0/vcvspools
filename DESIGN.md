@@ -409,3 +409,64 @@ The patch stores all eight slots: file path or embedded audio (the 5 min cap app
 ### 15.9 Removed
 
 The §14 selectors (MODE, TAIL, DIR, SLICE, FILTER), the filter, the START, DECAY, CUTOFF, RES and LEVEL knobs, the RUN input, and the EOC output. Slice level and decay live on as per-slice tabs. Auto-slicing settings and tail behaviour move to the menu. Note mode (V/oct with a phrase length) is replaced by GATE + INDEX.
+
+## 16. Pattern options, ratchets and tempo (2.17 onward)
+
+Status: signed off 2026-12-03. Where this section and §15 disagree, this section wins.
+
+### 16.1 Panel (48 HP, fixed width)
+
+Two columns join the six, so the panel grows to 48 HP (720 × 380 px). The display widens with it; INDEX/GATE and the output box move right. The columns, left to right:
+
+| Knob | Range, default | Jack below it |
+|---|---|---|
+| RATE | ×1/4 … ×4, exponential, default ×1 (centre) | CLOCK |
+| MULT | ×1/8 … ×8 in powers of 2 | RESET |
+| PATTERN | 1–8 | SLT/PAT |
+| LENGTH | 0.25–4.0 | LEN CV |
+| PITCH | ±24 st | V/OCT |
+| OFFSET | ±1 pattern cycle, default 0 | OFS CV, 1 V = 20 % |
+| RATCHET | ±3 rate positions, default 0 | RAT CV, 1 V = 1 position |
+| REPEAT | ±8 hits, default 0 | REP CV, 1 V = 1 hit |
+
+OFFSET takes over LOOP's parameter and jack ids, so old cables carry over. The tail loop window is then set per slice only (its loop points in the LOOP lane).
+
+### 16.2 Tempo
+
+The base tempo is CLOCK when it is patched, or else the internal tempo: the loop's BPM when the first file loads, changed in the context menu (**Internal tempo**: type, halve, double or tap). RATE then multiplies it, and MULT on top, whether or not CLOCK is patched. Nothing ignores RATE. Patches from 2.16 move their RATE BPM into the internal tempo and set RATE to ×1.
+
+### 16.3 Per-pattern options
+
+Each pattern carries these options. The defaults reproduce 2.16's behaviour.
+
+- **Grid**: the step size, from 1 bar down to 1/64 (1, 1/2, 1/4, 1/8, 1/12, 1/16, 1/24, 1/32, 1/64), default 1/16. It replaces the global **Transport → Grid**. (Patterns only existed in unreleased builds, so old values are not carried over.)
+- **Steps**: 1–64, as now.
+- **Start at**: when this pattern starts after a switch to it (pattern or slot): *now*, 1/32, 1/16, 1/8, 1/4, 1/2, 1 bar, 2 bars, 4 bars, or *pattern end* (default). The incoming pattern's setting decides. It replaces **Transport → Start a new slot**.
+- **Start from**: *Restart* (default) begins at step 1. *Continue* takes the beat position the outgoing pattern had reached, wrapped to this pattern's length. The clip under that step starts part-way through, at the matching point, so you can cut between loops without them starting over.
+- **Offset**: OFFSET (knob plus CV, and a per-pattern offset) shifts the read position forward or back by up to one whole pattern cycle. It applies all the time, so moving it scrubs through the pattern.
+- **Loop**: a step range (default: the whole pattern) and a count (1–16 or ∞, default 1). Play runs from step 1. At the loop's end it jumps back to the loop's start until the range has played *count* times, then plays on to the pattern end.
+- **End action**: what happens at the pattern end. The choices are *repeat* (default), *next*, *previous*, *first*, *random*, *pattern 1–8* and *stop*. It fires with **End chance** (default 100 %); otherwise the **Alternate action** fires (default *none*, meaning repeat). END pulses at every pattern end either way.
+- **Step chance**: a multiplier, 0–200 %, default 100 %, on every clip's own chance (§16.4).
+- **Offsets to panel values**: PITCH (±24 st), LENGTH (× 0.25–4), OFFSET (±1 cycle), MULT (±3 steps) and RATE (× 1/4–4). They are added to, or multiplied with, the knob and CV values while this pattern plays.
+
+### 16.4 Per-step chance and ratchets
+
+Each clip gets three more values:
+
+- **Chance**: 0–100 %, default 100 %, times the pattern's step chance. A clip that doesn't fire leaves the previous clip playing on.
+- **Ratchet rate**: hits per step: ×1, ×2, ×3, ×4, ×6 or ×8. The default is ×1.
+- **Repeat**: the number of hits, 1–16, default 1 (no ratchet). A hit restarts the clip's slice; the last hit plays on normally until the next clip. If there are more hits than fit in a step, they run on into the following steps, so count and rate together set the ratchet's duration.
+
+RATCHET (plus RAT CV) moves every clip's rate up or down the list, and REPEAT (plus REP CV) adds to every clip's count. Both are read when a clip launches. TRIG fires on every hit.
+
+### 16.5 OPTS tab
+
+A seventh tab, **OPTS**, sits after CV B. The slice tabs narrow to fit beside the pattern buttons. In EDIT mode, OPTS swaps the LOOP lane, strip and PATTERN lane for the shown pattern's options page:
+
+- **Settings** in four columns of name and value: GRID, STEPS, START AT, START FROM; LOOP FROM, LOOP TO, LOOPS, STEP CHANCE; END, END CHANCE, ALT, MULT; PITCH, LENGTH, OFFSET, RATE. Values that differ from the default show in the second accent. Drag a value vertically or click it for a menu. Double-click resets.
+- **Step strip**: the pattern's steps with three rows, CHANCE, RATE and REPEAT, edited like the parameter strip.
+- **Operations**: COPY TO… (any pattern of any slot), CLEAR, REVERSE, ROTATE ◀ ▶ and SHUFFLE (shuffles which slices sit on the clip steps). Each is one undo step.
+
+### 16.6 State
+
+Pattern options and the clips' chance, rate and repeat are stored in the patch and in sidecar version 3. Version 1 and 2 sidecars still load.
