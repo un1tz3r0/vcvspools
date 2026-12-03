@@ -2,6 +2,11 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.17.4
+
+- **Ratchets** (DESIGN §16.4): a clip with a repeat count above 1 hits that many times at its rate (×1–×8 per step), each hit restarting its slice and firing TRIG, the last playing on to the next clip. Hits run on past the step until the next clip fires.
+- **RATCHET** and **REPEAT** with **RAT CV** and **REP CV** shift every clip's rate and count; they get their panel places in 2.17.5.
+
 ## 2.17.3
 
 - **Patterns play their options** (DESIGN §16.3): each pattern's own grid; **Start at** (now, 1/32 … 4 bars, or the pattern end) decides when a pattern or slot switched to it begins, replacing **Transport → Grid** and **Start a new slot**; **Continue** carries the beat position over from the outgoing pattern and starts mid-clip at the slice under it; the step loop range plays its count before going on; end actions (repeat, next, previous, first, random, pattern 1–8, stop) fire with their chance, else the alternate action; clip chance times step chance gates each clip; and the PITCH, LENGTH, OFFSET, MULT and RATE offsets apply.

@@ -27,6 +27,10 @@ Spools::Spools() {
 	configSwitch(PATTERN_PARAM, 0.f, float(kPatterns - 1), 0.f, "Pattern", {"1", "2", "3", "4", "5", "6", "7", "8"});
 	configParam(STEP_LENGTH_PARAM, Pattern::kMinLength, Pattern::kMaxLength, 1.f, "Step length", "×");
 	configParam(OFFSET_PARAM, -1.f, 1.f, 0.f, "Offset", "% of the pattern", 0.f, 100.f);
+	configParam(RATCHET_PARAM, -3.f, 3.f, 0.f, "Ratchet rate shift", " positions");
+	configParam(REPEAT_PARAM, -8.f, 8.f, 0.f, "Ratchet repeat shift", " hits");
+	getParamQuantity(RATCHET_PARAM)->snapEnabled = true;
+	getParamQuantity(REPEAT_PARAM)->snapEnabled = true;
 	for (int id = 0; id < PARAMS_LEN; id++)
 		if (!paramQuantities[id] || paramQuantities[id]->name.empty()) {
 			configParam(id, 0.f, 1.f, 0.f, "Unused");
@@ -41,6 +45,8 @@ Spools::Spools() {
 	configInput(SLOT_PATTERN_INPUT, "Slot (octaves) and pattern (semitones), 1 V/oct from C4");
 	configInput(STEP_LENGTH_INPUT, "Step length CV (1 V = 1.0)");
 	configInput(OFFSET_INPUT, "Offset CV (1 V = 20%)");
+	configInput(RATCHET_INPUT, "Ratchet rate CV (1 V = 1 position)");
+	configInput(REPEAT_INPUT, "Ratchet repeat CV (1 V = 1 hit)");
 	for (int id = 0; id < INPUTS_LEN; id++)
 		if (!inputInfos[id]) configInput(id, "Unused");
 	configOutput(LEFT_OUTPUT, "Left");
@@ -551,6 +557,7 @@ void Spools::process(const ProcessArgs& args) {
 		if (target < 0) {
 			stopped = true;
 			patternVoices.reset();
+			ratchet.cancel();
 		}
 		else if (target != ps.pattern) {
 			restartBeats = carried(patternOf(target).opt.continuePhase);
@@ -570,6 +577,7 @@ void Spools::process(const ProcessArgs& args) {
 		patternVoices.reset();
 		internalDelay = -1;
 		heldSlice = -1;
+		ratchet.cancel();
 		for (int v = 0; v < PatternVoices::kVoices; v++) { playheads[v] = -1.f; playingSlice[v] = -1; }
 		return;
 	}
@@ -608,7 +616,28 @@ void Spools::process(const ProcessArgs& args) {
 		pl.length = clamp(c.length * po.length * (params[STEP_LENGTH_PARAM].getValue() + inputs[STEP_LENGTH_INPUT].getVoltage()),
 			Pattern::kMinLength, Pattern::kMaxLength);
 		pl.elapsedBeats = startElapsed;
+		ratchet.cancel();
+		const RatchetSpec rs = ratchetFor(c, params[RATCHET_PARAM].getValue() + inputs[RATCHET_INPUT].getVoltage(),
+			params[REPEAT_PARAM].getValue() + inputs[REPEAT_INPUT].getVoltage());
+		if (rs.repeat > 1 && startElapsed == 0) {  // hits up to the last play once each; the last plays on as the clip
+			const double interval = st.stepBeats / rs.hits;
+			ratchet.start(patternBeat, interval, rs.repeat);
+			ratchetLaunch = pl;
+			pl.gapSeconds = interval * timebase.beatPeriod() / mult;
+			ratchetGap = ratchetLaunch.gapSeconds - (rs.repeat - 1) * pl.gapSeconds;  // what the last hit has left
+			pl.length = std::min(pl.length, 1.f);
+		}
 		startElapsed = 0;
+		patternVoices.launch(pl);
+	}
+	else if (ratchet.process(patternBeat)) {
+		PatternVoices::Launch pl = ratchetLaunch;
+		const double gap = ratchet.interval() * timebase.beatPeriod() / mult;
+		if (ratchet.remaining() > 0) {
+			pl.gapSeconds = gap;
+			pl.length = std::min(pl.length, 1.f);
+		}
+		else pl.gapSeconds = std::max(gap, ratchetGap);
 		patternVoices.launch(pl);
 	}
 

@@ -93,6 +93,7 @@ Each pattern has its own options (DESIGN §16.3); the OPTS tab that edits them a
 - **Loop**: a step range and a count. Play runs from step 1; at the end of the range it jumps back to the range's start until the range has played *count* times (or forever at ∞), then plays on to the end.
 - **End action**: at the pattern end, *repeat* (default), go to the *next*, *previous*, *first* or a *random* pattern with clips, go to *pattern 1–8*, or *stop* (silence until RESET or a new pattern). It fires with the **end chance**; otherwise the **alternate action** fires. A pattern queued from the knob, SLT/PAT or a pad wins over the end action.
 - **Step chance** multiplies every clip's own chance; a clip that doesn't fire leaves the previous one playing.
+- **Ratchets.** Each clip has a chance (0–100 %), a ratchet rate (×1, ×2, ×3, ×4, ×6 or ×8 hits per step) and a repeat count (1–16 hits, 1 = no ratchet). Each hit restarts the clip's slice and fires TRIG; the last hit plays on normally until the next clip. Hits that don't fit in the step run on into the following ones, until the next clip that fires. **RATCHET** (plus RAT CV, one position per volt) moves every clip's rate up or down the list, and **REPEAT** (plus REP CV, one hit per volt) adds to every count; both are read as a clip starts. The knobs arrive on the panel in 2.17.5.
 - **Offsets** to PITCH (semitones, added), LENGTH (multiplied), OFFSET (added), MULT (steps, added) and RATE (octaves, added) apply while the pattern plays.
 
 ## Tail modes
@@ -136,6 +137,8 @@ The filter, decay, level, start, length and run controls of 2.13 and earlier are
 | SLT/PAT | slot (octave) and pattern (semitone) from C4 |
 | LEN CV | adds 1.0 to LENGTH per volt |
 | OFS CV | adds 20 % of a pattern cycle to OFFSET per volt |
+| RAT CV | shifts every clip's ratchet rate one position per volt |
+| REP CV | adds one ratchet hit per volt |
 
 ## Outputs
 

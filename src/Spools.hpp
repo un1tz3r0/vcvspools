@@ -6,6 +6,7 @@
 #include <string>
 #include "plugin.hpp"
 #include "core/patternvoices.hpp"
+#include "core/ratchet.hpp"
 #include "core/exchange.hpp"
 #include "core/stepclock.hpp"
 #include "core/switching.hpp"
@@ -81,7 +82,7 @@ struct Spools : Module {
 		UNUSED_FILTER_ENV_AMOUNT_PARAM, UNUSED_FILTER_A_PARAM, UNUSED_FILTER_D_PARAM, UNUSED_FILTER_S_PARAM, UNUSED_FILTER_R_PARAM,
 		UNUSED_AMP_A_PARAM, UNUSED_AMP_D_PARAM, UNUSED_AMP_S_PARAM, UNUSED_AMP_R_PARAM,
 		UNUSED_DECAY_PARAM, UNUSED_DECAY_ATT_PARAM, UNUSED_MODE_PARAM, SLICE_PARAM,
-		RATE_PARAM, MULT_PARAM, PATTERN_PARAM, STEP_LENGTH_PARAM, OFFSET_PARAM,
+		RATE_PARAM, MULT_PARAM, PATTERN_PARAM, STEP_LENGTH_PARAM, OFFSET_PARAM, RATCHET_PARAM, REPEAT_PARAM,
 		PARAMS_LEN
 	};
 	enum InputId {
@@ -89,7 +90,7 @@ struct Spools : Module {
 		UNUSED_START_INPUT, UNUSED_LENGTH_INPUT, UNUSED_START_TRIM_INPUT, UNUSED_END_TRIM_INPUT, UNUSED_PITCH_INPUT, UNUSED_VOLUME_INPUT,
 		UNUSED_OVERLAP_INPUT, UNUSED_QUANTIZE_INPUT, UNUSED_CUTOFF_INPUT, UNUSED_RES_INPUT, UNUSED_RUN_INPUT, UNUSED_CONT_INPUT, UNUSED_BAR_INPUT,
 		UNUSED_DECAY_INPUT, RESET_INPUT,
-		INDEX_INPUT, SLOT_PATTERN_INPUT, STEP_LENGTH_INPUT, OFFSET_INPUT,
+		INDEX_INPUT, SLOT_PATTERN_INPUT, STEP_LENGTH_INPUT, OFFSET_INPUT, RATCHET_INPUT, REPEAT_INPUT,
 		INPUTS_LEN
 	};
 	// END keeps the old EOC id so end-of-cycle cables carry over.
@@ -115,6 +116,9 @@ struct Spools : Module {
 	// Pattern engine (DESIGN §15.3, audio thread).
 	spools::PatternClock patternClock;
 	spools::PatternVoices patternVoices;
+	spools::Ratchet ratchet;
+	spools::PatternVoices::Launch ratchetLaunch;  // the clip being ratcheted; its last hit gets `ratchetGap`
+	double ratchetGap = 0;
 	double lastBeat = 0, patternBeat = 0;  // TimeBase beat last sample; pattern time (beats x MULT)
 	int internalSlice = 0;                 // slice of the last clip the pattern reached (PAT out)
 	int heldSlice = -1;                    // last slice the main voice played: SLICE and CV A/B hold it
