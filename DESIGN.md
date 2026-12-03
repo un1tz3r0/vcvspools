@@ -347,7 +347,7 @@ Beside the knob columns are INDEX above and GATE below. To their right is the bl
 
 ### 15.2 Display
 
-The display keeps its backlight polarity in step with the panel: dark background and bright ink on the dark panel, light background and dark ink on the light panel. Colours come from one accent hue. The context menu offers the twelve hues of the colour wheel (red, red-orange, orange, yellow-orange, yellow, yellow-green, green, blue-green, blue, blue-violet, violet, red-violet), with red as the default.
+The display is always dark with bright ink, on both the light and the dark panel, so it stands out from either one. Colours come from one accent hue. The context menu offers the twelve hues of the colour wheel (red, red-orange, orange, yellow-orange, yellow, yellow-green, green, blue-green, blue, blue-violet, violet, red-violet), with red as the default.
 
 From top to bottom:
 

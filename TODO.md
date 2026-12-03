@@ -88,7 +88,7 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
   - [ ] 2.15.3 Outputs: PAT, TRIG, SLICE, CV A, CV B, END, L, R
 
 - [ ] **2.16 Display** (DESIGN §15.2, 15.5, 15.6)
-  - [ ] 2.16.1 Display theme: accent hue tokens, twelve accents in the menu, polarity that follows the panel
+  - [ ] 2.16.1 Display theme: accent hue tokens, twelve accents in the menu, dark display on both panels
   - [ ] 2.16.2 Spectral colouring: 3-band energy per mip bin on the worker; per-slice palette option
   - [ ] 2.16.3 File row: ◀ ▶ with end-of-folder modes (wrap, stop, walk the tree), browse root, file popup, LOAD
   - [ ] 2.16.4 LOOP lane editing: split, merge, edge drag, mute, loop-point handles; parameter strip with its six tabs
