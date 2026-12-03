@@ -83,6 +83,12 @@ void Spools::queuePattern(int pattern) {
 	else s.pattern = pattern;  // nothing is playing it: switch at once
 }
 
+int Spools::shownPattern() {
+	Slot& s = edit();
+	const int q = s.queuedPattern;
+	return clamp(q >= 0 ? q : s.pattern.load(), 0, kPatterns - 1);
+}
+
 void Spools::clearSlot(int slot) {
 	Slot& s = slots[clamp(slot, 0, kSlots - 1)];
 	s.path.clear();
@@ -483,6 +489,7 @@ void Spools::process(const ProcessArgs& args) {
 	ss.patternSteps = l ? l->patterns[size_t(clamp(ps.pattern.load(), 0, kPatterns - 1))].steps : kEmpty.steps;
 	const StepClock::Out st = stepClock.process(beat, reset, ss);
 	playStep = st.step;
+	playFrac = float(st.frac);
 	if (st.end) { endPulse.trigger(1e-3f); patternEnded = true; }
 	if ((st.end || reset) && ps.queuedPattern >= 0) {
 		ps.pattern = ps.queuedPattern.load();

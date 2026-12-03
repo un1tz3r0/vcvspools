@@ -92,7 +92,7 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
   - [x] 2.16.2 Spectral colouring: 3-band energy per mip bin on the worker; per-slice palette option
   - [x] 2.16.3 File row: ◀ ▶ with end-of-folder modes (wrap, stop, walk the tree), browse root, file popup, LOAD
   - [x] 2.16.4 LOOP lane editing: split, merge, edge drag, mute, loop-point handles; parameter strip with its six tabs
-  - [ ] 2.16.5 PATTERN lane: drag a slice onto a step, move and delete clips, clip length drag, end marker, scrolling, pattern buttons, playheads
+  - [x] 2.16.5 PATTERN lane: drag a slice onto a step, move and delete clips, clip length drag, end marker, scrolling, pattern buttons, playheads
   - [ ] 2.16.6 PLAY mode: EDIT/PLAY toggle, eight slot pads with previews, playing and queued states
 
 - [ ] **2.17 Docs and checks**

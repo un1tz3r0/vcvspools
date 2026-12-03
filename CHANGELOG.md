@@ -2,6 +2,12 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.16.5
+
+- **PATTERN lane** (DESIGN §15.2): drag a slice from the LOOP lane onto a step to place a clip; drag a clip sideways to move it or out of the lane to delete it; drag it vertically to set its length; drag the ruler's end marker to set the pattern length. Clips preview the audio they play, with tails hatched past the next clip, and the playhead runs along the lane.
+- **Pattern buttons** PAT 1–8 in the tab row choose (and queue) the pattern to play and edit.
+- Every pattern edit is one undo step. The lane always fits the whole pattern, so it needs no scrolling.
+
 ## 2.16.4
 
 - **The display's new layout** (DESIGN §15.2): file row, tab row, the **LOOP** lane and the **parameter strip**. The region bracket and trim handles of §14 are gone from the display (saved values still apply).

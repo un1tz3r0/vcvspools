@@ -21,6 +21,10 @@ std::shared_ptr<Loop> removeSlice(const Loop& loop, size_t i);
 std::shared_ptr<Loop> setRegion(const Loop& loop, size_t a, size_t b);
 // Replaces the per-slice settings of the given slices.
 std::shared_ptr<Loop> setSliceParams(const Loop& loop, const std::vector<size_t>& slices, const std::vector<SliceParams>& params);
+// Replaces pattern `index` (normalized against the slice count).
+std::shared_ptr<Loop> setPattern(const Loop& loop, int index, Pattern pattern);
+// A clip length dragged to `raw`, snapped to quarters and clamped to the pattern's range.
+float snapClipLength(float raw);
 
 // Index of the slice containing `frame`.
 size_t sliceAt(const Loop& loop, size_t frame);

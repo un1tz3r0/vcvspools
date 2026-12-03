@@ -108,6 +108,7 @@ struct Spools : Module {
 	int lastKnobPattern = -1;        // audio thread
 	void queueSlot(int slot);        // UI: a pad click (DESIGN §15.4)
 	void queuePattern(int pattern);  // UI: a pattern button, for the edited slot
+	int shownPattern();              // UI: the edited slot's pattern on the display (a queued one already)
 	void clearSlot(int slot);        // UI: empties the slot
 	Slot& edit() { return slots[editSlot]; }
 	spools::TimeBase timebase;
@@ -124,6 +125,7 @@ struct Spools : Module {
 	static constexpr float kIndexSettle = 0.001f;  // lets an INDEX chain answer PAT before the step triggers
 	std::atomic<int> gridSteps{16};        // steps per bar
 	std::atomic<int> playStep{0};          // display feedback
+	std::atomic<float> playFrac{0};        // of the way through playStep
 	spools::Voice voices[kMaxVoices];
 	spools::Transport transport;
 	spools::Transport::Out transportState;

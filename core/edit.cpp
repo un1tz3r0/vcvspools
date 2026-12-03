@@ -1,5 +1,6 @@
 #include "edit.hpp"
 #include <algorithm>
+#include <cmath>
 
 namespace spools {
 
@@ -68,6 +69,17 @@ std::shared_ptr<Loop> setSliceParams(const Loop& old, const std::vector<size_t>&
 	for (size_t k = 0; k < idx.size() && k < params.size(); k++)
 		if (idx[k] < l->slices.size()) l->slices[idx[k]].p = params[k];
 	return l;
+}
+
+std::shared_ptr<Loop> setPattern(const Loop& old, int index, Pattern pattern) {
+	auto l = std::make_shared<Loop>(old);
+	pattern.normalize(int(l->slices.size()));
+	l->patterns[size_t(std::clamp(index, 0, kPatterns - 1))] = std::move(pattern);
+	return l;
+}
+
+float snapClipLength(float raw) {
+	return std::clamp(std::round(raw * 4) / 4, Pattern::kMinLength, Pattern::kMaxLength);
 }
 
 }

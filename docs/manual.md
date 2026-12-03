@@ -56,6 +56,16 @@ Under the lane, the strip shows each slice's value for the tab chosen above it: 
 
 While slices are selected, PITCH edits those slices instead of the whole module. It jumps to the selection's average, and an amber ring shows the range from the lowest to the highest selected slice. Turning it moves every selected slice by the same amount, so their differences are kept. Shift-click it to set all selected slices to their average first. When you clear the selection, it goes back to the global setting. V/OCT always adds to the global setting, and the patch always saves the global value.
 
+### The PATTERN lane
+
+Below the strip, a step ruler and the **PATTERN** lane show the pattern being edited: the one chosen with the **PAT 1–8** buttons at the right of the tab row. The shown pattern is filled; patterns with content are outlined, and while a new one is queued, the one still playing is outlined in the second accent. The lane always shows whole bars, enough for the whole pattern.
+
+- **Place a clip**: drag a slice down from the LOOP lane and drop it on a step. A dashed outline shows where it lands.
+- **Move or delete a clip**: drag it sideways to another step, or drag it up or down out of the lane to delete it. Step 1 can't be empty: deleting its clip puts slice 1 back.
+- **Clip length**: drag a clip up or down (inside the lane) to set its length in quarters from ×0.25 to ×4. Past ×1 the tail is drawn hatched beyond the next clip.
+- **Pattern length**: drag the marker on the ruler.
+- Each clip shows the loop from its slice on to the next clip, so you see what will play. The white line is the playhead.
+
 ## Playing patterns
 
 From 2.14 Spools is a slice-pattern sequencer (DESIGN §15). Playback always runs; RESET restarts the pattern at step 1.
