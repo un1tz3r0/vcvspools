@@ -16,6 +16,7 @@ DisplayContext SpoolsDisplay::context(NVGcontext* vg) {
 void SpoolsDisplay::drawLayer(const DrawArgs& args, int layer) {
 	if (layer != 1) return OpaqueWidget::drawLayer(args, layer);
 	NVGcontext* vg = args.vg;
+	theme::use(module ? module->accent.load() : 0);
 	nvgBeginPath(vg);
 	nvgRoundedRect(vg, 0, 0, box.size.x, box.size.y, 8);
 	nvgFillColor(vg, kBg);

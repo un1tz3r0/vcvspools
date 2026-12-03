@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.16.1
+
+- **Display colour**: the display's palette now comes from one accent hue. Right-click → **Display → Colour** picks one of the twelve colour-wheel hues; red is the default. The display stays dark on both panel themes, and every hue keeps its text above 7:1 contrast. The PAT → INDEX line on the panel follows the accent.
+
 ## 2.15.3
 
 - **SLICE**, **CV A** and **CV B** now hold the last slice's values between slices and after a clip fades, instead of dropping to 0 V (DESIGN §15.1). An empty slot resets them.

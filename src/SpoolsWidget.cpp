@@ -99,7 +99,8 @@ struct NormalLine : widget::TransparentWidget {
 	void draw(const DrawArgs& args) override {
 		if (module && module->inputs[Spools::INDEX_INPUT].isConnected()) return;
 		NVGcontext* vg = args.vg;
-		const NVGcolor c = settings::preferDarkPanels ? nvgHSL(355.f / 360, 0.8f, 0.66f) : nvgHSL(355.f / 360, 0.75f, 0.42f);
+		const float h = spools::accentHue(module ? module->accent.load() : 0);
+		const NVGcolor c = theme::nvg(settings::preferDarkPanels ? spools::hsl(h, 80, 66) : spools::hsl(h, 75, 42));
 		const float x0 = outX(0) - kJackRadius - 2, x1 = kIndexX + kJackRadius + 2;
 		nvgBeginPath(vg);
 		for (float x = x0; x > x1 + 6; x -= 5.5f) {

@@ -145,6 +145,7 @@ struct Spools : Module {
 	spools::LoopSequencer loopSeqs[kMaxVoices];
 	std::atomic<float> barBeats{0};      // 0 = from the loop's meter
 	std::atomic<int> tailMode{0};  // index into tailChoices()
+	std::atomic<int> accent{0};    // display hue, an index into the colour wheel (core/color.hpp)
 	// Display state (UI thread).
 	int displayPage = 0;
 	float viewStart = 0, viewSpan = 1;  // visible part of the loop, as fractions of its length

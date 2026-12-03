@@ -1,4 +1,5 @@
 #pragma once
+#include "core/color.hpp"
 #include <memory>
 #include "Spools.hpp"
 
@@ -24,9 +25,16 @@ struct DisplayContext {
 };
 
 namespace theme {
-// A hardware-style LCD: light content on black. kText and kDim both exceed 7:1 contrast on kBg.
-const NVGcolor kBg = nvgRGB(0x05, 0x05, 0x06), kText = nvgRGB(0xf2, 0xf2, 0xf4), kDim = nvgRGB(0xa0, 0xa0, 0xa8),
-	kAccent = nvgRGB(0xff, 0xc8, 0x57), kWave = nvgRGB(0x6e, 0xdc, 0xeb), kWaveDim = nvgRGB(0x3c, 0x6e, 0x78);
+// The display's colours (DESIGN §15.2). Set from the module's accent by use() before each draw.
+inline NVGcolor kBg, kLane, kGrid, kEdge, kText, kDim, kFaint, kTab, kOn, kOnText, kAlt, kAccent, kWave, kWaveDim;
+inline NVGcolor nvg(spools::Rgb c, float a = 1) { return nvgRGBAf(c.r, c.g, c.b, a); }
+inline void use(int accent) {
+	const spools::DisplayTheme t = spools::displayTheme(spools::accentHue(accent));
+	kBg = nvg(t.bg); kLane = nvg(t.lane); kGrid = nvg(t.grid); kEdge = nvg(t.edge); kText = nvg(t.ink); kDim = nvg(t.dim);
+	kFaint = nvg(t.faint); kTab = nvg(t.tab); kOn = nvg(t.on); kOnText = nvg(t.onInk); kAlt = nvg(t.alt); kAccent = nvg(t.accent);
+	kWave = kDim;
+	kWaveDim = nvg(t.edge);
+}
 constexpr float kPad = 8, kHeader = 24;
 constexpr float kBody = 13, kReadout = 13, kTitle = 15;  // px; DESIGN §8 minimums are 11 and 13
 }

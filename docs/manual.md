@@ -21,7 +21,7 @@ While a clip is playing, a newly loaded loop waits for the end of the pattern. T
 
 The panel is 40 HP and follows Rack's light or dark panel setting. (The picture is the approved mock; the display is redrawn to match it in 2.16.)
 
-- **Display** across the top: the file row, the loop with its slices, and the slice parameters (DESIGN §15.2).
+- **Display** across the top: the file row, the loop with its slices, and the slice parameters (DESIGN §15.2). It stays dark on both panel themes and takes its colours from one accent hue: right-click → **Display → Colour** offers the twelve hues of the colour wheel, red by default.
 - **Six knob columns**, each knob above its jack: RATE over CLOCK, MULT over RESET, PATTERN over SLT/PAT, LENGTH over LEN CV, PITCH over V/OCT, and LOOP over LOOP CV.
 - **INDEX** above **GATE**, beside the columns.
 - **Outputs** in the black box: PAT, TRIG, CV A and CV B on top; L, R, SLICE and END below. The dotted line from PAT to INDEX shows the normal, and disappears when INDEX is patched.
