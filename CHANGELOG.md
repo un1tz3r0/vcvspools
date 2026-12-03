@@ -2,6 +2,17 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.14.3
+
+Playback is now the pattern engine (DESIGN §15.3). Note mode, Loop mode and polyphony are gone.
+
+- **Clips** play the loop from their slice onward, each later slice at its own place in the loop and wrapping, until the next clip starts. The default pattern just plays the loop through.
+- **GATE + INDEX**: a rising edge starts the slice INDEX picks (C4 = slice 1, one semitone per slice, wrapping). Unpatched, GATE takes the pattern's step triggers and INDEX takes the new **PAT** output; when INDEX is patched, the step trigger waits 1 ms so an outside chain can answer.
+- **Rate** (40–300 BPM, starting at the loop's tempo) and **Multiplier** (×1/8 … ×8) set the pattern speed; CLOCK overrides Rate. **Grid** in Transport sets the steps per bar.
+- New outputs **PAT**, **END**, **CV A** and **CV B**; EOC now fires at the end of the pattern. New inputs **INDEX** and the 2.14.4–2.14.5 jacks. None of them, nor Rate and Multiplier, have panel controls until 2.15.
+- Muted slices play silently.
+- Patches from 2.13 set Rate to their loop's tempo.
+
 ## 2.14.2
 
 - Step clock for patterns (DESIGN §15.3): 16 steps per bar by default (8, 12, 16, 24 or 32), scaled by MULT from ×1/8 to ×8, following CLOCK or the RATE tempo. RESET goes back to step 1, and END fires each time the pattern wraps. Changing MULT or the grid never jumps the step. It drives playback from 2.14.3.

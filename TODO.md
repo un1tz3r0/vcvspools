@@ -77,7 +77,7 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
 - [ ] **2.14 Slots, patterns and the step sequencer** (DESIGN §15.3–15.4, 15.8)
   - [x] 2.14.1 Slot model: eight slots, each with a loop, per-slice values (pitch, loop points, level, decay, CV A/B, mute) and eight patterns; patch JSON; 2.13 patches load into slot 1
   - [x] 2.14.2 Pattern model and step clock: grid divisions, pattern length, clips (step, slice, length), the default pattern; RATE/MULT/CLOCK time base, RESET, END
-  - [ ] 2.14.3 Clip playback: play from the slice onward until the next clip; GATE samples INDEX; internal normals (PAT → INDEX, step trigger → GATE); held gate
+  - [x] 2.14.3 Clip playback: play from the slice onward until the next clip; GATE samples INDEX; internal normals (PAT → INDEX, step trigger → GATE); held gate
   - [ ] 2.14.4 Tails: clip length × LENGTH, tail looping between loop points with crossfade, LOOP offset, four voices with oldest-tail stealing
   - [ ] 2.14.5 Switching: pattern changes at pattern end, slot launch at the chosen point (pattern end, bar, beat, immediately), SLT/PAT CV (octave = slot, semitone = pattern), file swap in a playing slot; *Clear slot*
   - [ ] 2.14.6 Sidecar format v2 with patterns; read v1

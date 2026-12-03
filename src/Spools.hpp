@@ -5,7 +5,9 @@
 #include <mutex>
 #include <string>
 #include "plugin.hpp"
+#include "core/clipsequencer.hpp"
 #include "core/exchange.hpp"
+#include "core/stepclock.hpp"
 #include "core/length.hpp"
 #include "core/loop.hpp"
 #include "core/slicing.hpp"
@@ -75,6 +77,7 @@ struct Spools : Module {
 		UNUSED_FILTER_ENV_AMOUNT_PARAM, UNUSED_FILTER_A_PARAM, UNUSED_FILTER_D_PARAM, UNUSED_FILTER_S_PARAM, UNUSED_FILTER_R_PARAM,
 		UNUSED_AMP_A_PARAM, UNUSED_AMP_D_PARAM, UNUSED_AMP_S_PARAM, UNUSED_AMP_R_PARAM,
 		DECAY_PARAM, DECAY_ATT_PARAM, MODE_PARAM, SLICE_PARAM,
+		RATE_PARAM, MULT_PARAM, PATTERN_PARAM, STEP_LENGTH_PARAM, LOOP_PARAM,
 		PARAMS_LEN
 	};
 	enum InputId {
@@ -82,9 +85,11 @@ struct Spools : Module {
 		START_INPUT, LENGTH_INPUT, UNUSED_START_TRIM_INPUT, UNUSED_END_TRIM_INPUT, PITCH_INPUT, VOLUME_INPUT,
 		UNUSED_OVERLAP_INPUT, UNUSED_QUANTIZE_INPUT, CUTOFF_INPUT, RES_INPUT, RUN_INPUT, UNUSED_CONT_INPUT, UNUSED_BAR_INPUT,
 		DECAY_INPUT, RESET_INPUT,
+		INDEX_INPUT, SLOT_PATTERN_INPUT, STEP_LENGTH_INPUT, LOOP_INPUT,
 		INPUTS_LEN
 	};
-	enum OutputId { LEFT_OUTPUT, RIGHT_OUTPUT, SLICE_OUTPUT, TRIG_OUTPUT, EOC_OUTPUT, OUTPUTS_LEN };
+	enum OutputId { LEFT_OUTPUT, RIGHT_OUTPUT, SLICE_OUTPUT, TRIG_OUTPUT, EOC_OUTPUT, PAT_OUTPUT, CV_A_OUTPUT, CV_B_OUTPUT, END_OUTPUT,
+		OUTPUTS_LEN };
 	enum LightId { LIGHTS_LEN };
 
 	static constexpr int kMaxVoices = 16;
@@ -96,6 +101,18 @@ struct Spools : Module {
 	std::atomic<int> playSlot{0};    // slot the audio thread plays
 	Slot& edit() { return slots[editSlot]; }
 	spools::TimeBase timebase;
+	// Pattern engine (DESIGN §15.3, audio thread).
+	spools::StepClock stepClock;
+	spools::ClipSequencer clipSeq;
+	double lastBeat = 0, patternBeat = 0;  // TimeBase beat last sample; pattern time (beats x MULT)
+	int internalSlice = 0;                 // slice of the last clip the pattern reached (PAT out)
+	float internalDelay = -1;              // seconds until a pattern step triggers, while INDEX is patched
+	bool patternEnded = false;
+	dsp::SchmittTrigger gateTrigger;
+	dsp::PulseGenerator trigPulse, endPulse;
+	static constexpr float kIndexSettle = 0.001f;  // lets an INDEX chain answer PAT before the step triggers
+	std::atomic<int> gridSteps{16};        // steps per bar
+	std::atomic<int> playStep{0};          // display feedback
 	spools::Voice voices[kMaxVoices];
 	spools::Transport transport;
 	spools::Transport::Out transportState;
