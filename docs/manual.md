@@ -105,7 +105,7 @@ Right-click → **Slicing → Slice on load** picks how plain audio is cut when 
 
 ## Sidecar files
 
-Spools keeps a loop's slices in a small file next to it, named after the audio with `.spools.json` added (`amen.wav.spools.json`). It holds the slice points, per-slice settings, tempo, crop and region, and from 2.14.6 the loop's eight patterns, so your chops follow the file into other patches. Sidecars from 2.13 still load. It is written a second after a loop is auto-sliced or its slices are edited (undo included), and the next time that loop loads, from any patch, its slices come from there first. If the audio file has changed since, the sidecar is ignored.
+Spools keeps a loop's slices in a small file next to it, named after the audio with `.spools.json` added (`amen.wav.spools.json`). It holds the slice points, per-slice settings, tempo, crop and region, from 2.14.6 the loop's eight patterns, and from 2.17.2 their options, chances and ratchets, so your chops follow the file into other patches. Older sidecars still load. It is written a second after a loop is auto-sliced or its slices are edited (undo included), and the next time that loop loads, from any patch, its slices come from there first. If the audio file has changed since, the sidecar is ignored.
 
 If the folder can't be written to, the header shows **RO** and nothing is saved there; the patch still keeps everything. Right-click → **Engine** → **Write sidecar files** turns writing off.
 

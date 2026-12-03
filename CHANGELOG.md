@@ -2,6 +2,11 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.17.2
+
+- Patterns carry their options (DESIGN §16.3): grid, start point and mode, loop range and count, end and alternate actions with their chance, step chance, and offsets to PITCH, LENGTH, OFFSET, MULT and RATE. Clips carry a chance, a ratchet rate and a repeat count (§16.4). Nothing plays them yet; that arrives in 2.17.3–2.17.4.
+- Saved in the patch and in sidecar version 3; versions 1 and 2 still load.
+
 ## 2.17.1
 
 - **RATE is now a tempo multiplier** (DESIGN §16.2), ×1/4 … ×4 with ×1 at the centre, applied on top of CLOCK or the internal tempo, never ignored.

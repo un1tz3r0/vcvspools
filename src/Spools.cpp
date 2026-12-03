@@ -248,7 +248,7 @@ void Spools::writeSidecar(Slot& s, const std::string& audioPath, std::string tex
 	const FileStamp stamp = fileStamp(audioPath);
 	if (!stamp.ok) return;  // playing from the embedded copy: the original is gone
 	json_t* root = json_object();
-	json_object_set_new(root, "version", json_integer(2));  // 2 adds the patterns
+	json_object_set_new(root, "version", json_integer(3));  // 2 adds the patterns, 3 their options and ratchets
 	json_object_set_new(root, "size", json_integer(json_int_t(stamp.size)));
 	json_object_set_new(root, "mtime", json_integer(json_int_t(stamp.mtime)));
 	json_object_set_new(root, "loop", json_loads(text.c_str(), 0, nullptr));
@@ -289,7 +289,7 @@ std::shared_ptr<SavedLoop> readSidecar(const std::string& audioPath) {
 	std::shared_ptr<SavedLoop> saved;
 	const FileStamp stamp = fileStamp(audioPath);
 	auto num = [&](const char* k) { return json_integer_value(json_object_get(root, k)); };
-	if ((num("version") == 1 || num("version") == 2) && stamp.ok && uint64_t(num("size")) == stamp.size && num("mtime") == stamp.mtime)
+	if (num("version") >= 1 && num("version") <= 3 && stamp.ok && uint64_t(num("size")) == stamp.size && num("mtime") == stamp.mtime)
 		saved = savedLoopFromJson(json_object_get(root, "loop"));
 	json_decref(root);
 	return saved && !saved->slices.empty() ? saved : nullptr;
@@ -751,8 +751,14 @@ json_t* patternsToJson(const PatternBank& bank) {
 		json_t* jp = json_object();
 		json_object_set_new(jp, "steps", json_integer(p.steps));
 		json_t* clips = json_array();
-		for (auto& c : p.clips) json_array_append_new(clips, json_pack("[iif]", c.step, c.slice, double(c.length)));
+		for (auto& c : p.clips)
+			json_array_append_new(clips, json_pack("[iififi]", c.step, c.slice, double(c.length), double(c.chance), c.rate, c.repeat));
 		json_object_set_new(jp, "clips", clips);
+		const PatternOptions& o = p.opt;
+		json_object_set_new(jp, "opt", json_pack("{si si sb si si si si si sf sf sf sf sf sf si}", "grid", o.grid, "startAt", o.startAt,
+			"continue", o.continuePhase, "loopFrom", o.loopFrom, "loopTo", o.loopTo, "loops", o.loops, "end", o.endAction,
+			"alt", o.altAction, "endChance", double(o.endChance), "stepChance", double(o.stepChance), "pitch", double(o.pitch),
+			"length", double(o.length), "offset", double(o.offset), "rate", double(o.rate), "mult", o.mult));
 		json_array_append_new(a, jp);
 	}
 	return a;
@@ -768,9 +774,38 @@ void patternsFromJson(json_t* j, PatternBank& bank) {
 		p.clips.clear();
 		size_t k;
 		json_t* jc;
-		json_array_foreach(json_object_get(jp, "clips"), k, jc)
-			p.clips.push_back({int(json_integer_value(json_array_get(jc, 0))), int(json_integer_value(json_array_get(jc, 1))),
-				float(json_number_value(json_array_get(jc, 2)))});
+		json_array_foreach(json_object_get(jp, "clips"), k, jc) {
+			Clip c;
+			c.step = int(json_integer_value(json_array_get(jc, 0)));
+			c.slice = int(json_integer_value(json_array_get(jc, 1)));
+			c.length = float(json_number_value(json_array_get(jc, 2)));
+			if (json_array_size(jc) >= 6) {
+				c.chance = float(json_number_value(json_array_get(jc, 3)));
+				c.rate = int(json_integer_value(json_array_get(jc, 4)));
+				c.repeat = int(json_integer_value(json_array_get(jc, 5)));
+			}
+			p.clips.push_back(c);
+		}
+		if (json_t* jo = json_object_get(jp, "opt")) {
+			PatternOptions& o = p.opt;
+			auto num = [&](const char* key, float def) { json_t* x = json_object_get(jo, key); return x ? float(json_number_value(x)) : def; };
+			auto integer = [&](const char* key, int def) { json_t* x = json_object_get(jo, key); return x ? int(json_integer_value(x)) : def; };
+			o.grid = integer("grid", o.grid);
+			o.startAt = integer("startAt", o.startAt);
+			o.continuePhase = json_is_true(json_object_get(jo, "continue"));
+			o.loopFrom = integer("loopFrom", o.loopFrom);
+			o.loopTo = integer("loopTo", o.loopTo);
+			o.loops = integer("loops", o.loops);
+			o.endAction = integer("end", o.endAction);
+			o.altAction = integer("alt", o.altAction);
+			o.endChance = num("endChance", o.endChance);
+			o.stepChance = num("stepChance", o.stepChance);
+			o.pitch = num("pitch", o.pitch);
+			o.length = num("length", o.length);
+			o.offset = num("offset", o.offset);
+			o.rate = num("rate", o.rate);
+			o.mult = integer("mult", o.mult);
+		}
 		p.normalize();
 		bank[i] = p;
 	}
