@@ -100,12 +100,12 @@ The filter, decay, level, start, length and run controls of 2.13 and earlier are
 
 | Output | |
 |---|---|
-| L, R | audio, ±5 V |
-| PAT | the pattern's slice index at 1/12 V per slice, normalled into INDEX |
-| SLICE | index of the playing slice at 1/12 V per slice |
-| TRIG | 1 ms pulse at each slice start |
+| L, R | audio, ±5 V; a mono file goes to both |
+| PAT | the pattern's slice index, 1 V/oct from C4 = slice 1, normalled into INDEX; changes only on steps that hold a clip |
+| SLICE | index of the slice playing (after the INDEX chain), same scale; holds between slices |
+| TRIG | 1 ms pulse at each slice start, muted slices included |
 | END (takes over EOC's cables) | 1 ms pulse each time the pattern wraps |
-| CV A, CV B | the playing slice's own CV values, ±10 V |
+| CV A, CV B | the playing slice's own CV values, ±10 V; hold between slices |
 
 ## Engine
 

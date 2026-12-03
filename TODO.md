@@ -82,10 +82,10 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
   - [x] 2.14.5 Switching: pattern changes at pattern end, slot launch at the chosen point (pattern end, bar, beat, immediately), SLT/PAT CV (octave = slot, semitone = pattern), file swap in a playing slot; *Clear slot*
   - [x] 2.14.6 Sidecar format v2 with patterns; read v1
 
-- [ ] **2.15 Panel and I/O** (DESIGN §15.1, 15.9)
+- [x] **2.15 Panel and I/O** (DESIGN §15.1, 15.9)
   - [x] 2.15.1 Remove the §14 selectors, filter, START/DECAY/CUTOFF/RES/LEVEL knobs, RUN and EOC; new param and port ids; old patches keep their cables where a jack survives
   - [x] 2.15.2 40 HP NanoVG panel: six knob-over-jack columns, INDEX/GATE, the black output box, the PAT → INDEX normal line, light/dark
-  - [ ] 2.15.3 Outputs: PAT, TRIG, SLICE, CV A, CV B, END, L, R
+  - [x] 2.15.3 Outputs: PAT, TRIG, SLICE, CV A, CV B, END, L, R
 
 - [ ] **2.16 Display** (DESIGN §15.2, 15.5, 15.6)
   - [ ] 2.16.1 Display theme: accent hue tokens, twelve accents in the menu, dark display on both panels

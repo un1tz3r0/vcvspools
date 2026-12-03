@@ -116,6 +116,7 @@ struct Spools : Module {
 	spools::PatternVoices patternVoices;
 	double lastBeat = 0, patternBeat = 0;  // TimeBase beat last sample; pattern time (beats x MULT)
 	int internalSlice = 0;                 // slice of the last clip the pattern reached (PAT out)
+	int heldSlice = -1;                    // last slice the main voice played: SLICE and CV A/B hold it
 	float internalDelay = -1;              // seconds until a pattern step triggers, while INDEX is patched
 	bool patternEnded = false;
 	dsp::SchmittTrigger gateTrigger;

@@ -468,6 +468,7 @@ void Spools::process(const ProcessArgs& args) {
 		outputs[END_OUTPUT].setVoltage(endPulse.process(args.sampleTime) ? 10.f : 0.f);
 		patternVoices.reset();
 		internalDelay = -1;
+		heldSlice = -1;
 		for (int v = 0; v < PatternVoices::kVoices; v++) { playheads[v] = -1.f; playingSlice[v] = -1; }
 		return;
 	}
@@ -519,11 +520,13 @@ void Spools::process(const ProcessArgs& args) {
 	const VoiceOut o = patternVoices.process(patternBeat, timebase.beatPeriod() / mult, *l, vp, args.sampleRate);
 	if (o.trig) trigPulse.trigger(1e-3f);
 	const bool trig = trigPulse.process(args.sampleTime), end = endPulse.process(args.sampleTime);
+	if (o.slice >= 0) heldSlice = o.slice;
+	if (size_t(heldSlice) >= l->slices.size()) heldSlice = -1;  // the slices were edited away
 	const SliceParams none;
-	const SliceParams& sp = o.slice >= 0 && size_t(o.slice) < l->slices.size() ? l->slices[size_t(o.slice)].p : none;
+	const SliceParams& sp = heldSlice >= 0 ? l->slices[size_t(heldSlice)].p : none;
 	outputs[LEFT_OUTPUT].setVoltage(5.f * o.left);
 	outputs[RIGHT_OUTPUT].setVoltage(5.f * o.right);
-	outputs[SLICE_OUTPUT].setVoltage(o.slice >= 0 ? semitonesToVolts(o.slice) : 0.f);
+	outputs[SLICE_OUTPUT].setVoltage(semitonesToVolts(std::max(heldSlice, 0)));
 	outputs[PAT_OUTPUT].setVoltage(semitonesToVolts(internalSlice));
 	outputs[TRIG_OUTPUT].setVoltage(trig ? 10.f : 0.f);
 	outputs[END_OUTPUT].setVoltage(end ? 10.f : 0.f);

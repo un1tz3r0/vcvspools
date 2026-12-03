@@ -2,6 +2,11 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.15.3
+
+- **SLICE**, **CV A** and **CV B** now hold the last slice's values between slices and after a clip fades, instead of dropping to 0 V (DESIGN §15.1). An empty slot resets them.
+- The output table in the manual gives each jack's scale and behaviour.
+
 ## 2.15.2
 
 - **New 40 HP panel** (DESIGN §15.1): the display across the top; six columns of a knob over its jack (RATE/CLOCK, MULT/RESET, PATTERN/SLT/PAT, LENGTH/LEN CV, PITCH/V/OCT, LOOP/LOOP CV); INDEX over GATE; and the black output box with PAT, TRIG, CV A, CV B, L, R, SLICE and END.
