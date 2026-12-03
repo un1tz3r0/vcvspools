@@ -39,6 +39,7 @@ std::shared_ptr<Loop> addSlice(const Loop& old, size_t frame) {
 	auto l = copyWithBeats(old, std::move(slices));
 	if (old.regionEnd >= i) l->regionEnd = old.regionEnd + 1;
 	if (old.regionStart > i) l->regionStart = old.regionStart + 1;
+	carryPatterns(old, *l);
 	return l;
 }
 
@@ -50,6 +51,7 @@ std::shared_ptr<Loop> removeSlice(const Loop& old, size_t i) {
 	l->regionStart = old.regionStart >= i ? old.regionStart - 1 : old.regionStart;
 	l->regionEnd = old.regionEnd >= i ? old.regionEnd - 1 : old.regionEnd;
 	l->regionStart = std::min(l->regionStart, l->regionEnd);
+	carryPatterns(old, *l);
 	return l;
 }
 

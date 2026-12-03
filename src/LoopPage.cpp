@@ -434,7 +434,7 @@ struct LoopPage : Page {
 		static const char* badges[] = {"SIDECAR", nullptr, "AUTO", nullptr};
 		const char* badge = loop.sliced == SliceSource::File ? (loop.origin == Origin::Rex ? "REX" : "ACID") : badges[int(loop.sliced)];
 		if (badge) item(badge, kReadout, kDim);
-		if (module->sidecarReadOnly) item("RO", kReadout, kAccent);
+		if (module->edit().sidecarReadOnly) item("RO", kReadout, kAccent);
 		const int at = module->folderIndex();
 		if (at >= 0) item(string::f("%d/%zu", at + 1, module->folderLoops.size()), kReadout, kDim);
 
@@ -475,7 +475,7 @@ struct LoopPage : Page {
 		const auto& loop = ctx.loop;
 		drawFrame(ctx);
 		if (!loop) {
-			std::string msg = !module ? "SPOOLS" : module->loading ? "LOADING..." : "RIGHT-CLICK > LOAD SAMPLE";
+			std::string msg = !module ? "SPOOLS" : module->edit().loading ? "LOADING..." : "RIGHT-CLICK > LOAD SAMPLE";
 			const float cx = (layout::kGutter + w - kPad) / 2;
 			ctx.text(cx, h / 2 - 4, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE, kTitle, kText, msg);
 			if (module) {

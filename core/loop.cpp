@@ -153,6 +153,7 @@ std::shared_ptr<Loop> recrop(const Loop& old, Range crop) {
 	for (auto& s : loop->slices)
 		for (auto& o : old.slices)
 			if (o.start + old.crop.start == s.start + loop->crop.start) s.p = o.p;
+	carryPatterns(old, *loop);
 	return loop;
 }
 
@@ -165,6 +166,7 @@ std::shared_ptr<Loop> sliceEvenly(const Loop& old, size_t count) {
 	loop->meterNum = old.meterNum;
 	loop->meterDen = old.meterDen;
 	loop->onsets = old.onsets;  // same crop, same analysis
+	carryPatterns(old, *loop);
 	return loop;
 }
 

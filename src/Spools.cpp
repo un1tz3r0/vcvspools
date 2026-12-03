@@ -81,10 +81,13 @@ Spools::Spools() {
 
 Spools::~Spools() { worker.reset(); }
 
-void Spools::publish(std::shared_ptr<const Loop> l) {
-	exchange.publish(std::move(l));
-	generation++;
+void Spools::publish(std::shared_ptr<const Loop> l, int slot) {
+	Slot& s = slots[slot < 0 ? editSlot : slot];
+	s.exchange.publish(std::move(l));
+	s.generation++;
 }
+
+std::string Spools::embedName(int slot) { return slot == 0 ? "loop.wav" : string::f("slot%d.wav", slot + 1); }
 
 // Rebuilds `l` with the saved slice map; `wholeFile` when the audio is the embedded crop rather than the original.
 static std::shared_ptr<Loop> applySaved(const Loop& l, const SavedLoop& saved, bool wholeFile, SliceSource sliced) {
@@ -95,6 +98,8 @@ static std::shared_ptr<Loop> applySaved(const Loop& l, const SavedLoop& saved, b
 	r->meterNum = saved.meterNum;
 	r->meterDen = saved.meterDen;
 	for (size_t i = 0; i < r->slices.size() && i < saved.slices.size(); i++) r->slices[i].p = saved.slices[i].p;
+	r->patterns = saved.patterns;
+	for (auto& p : r->patterns) p.normalize(int(r->slices.size()));
 	r->regionStart = std::min(saved.regionStart, r->slices.size() - 1);
 	r->regionEnd = std::min(std::max(saved.regionEnd, r->regionStart), r->slices.size() - 1);
 	r->sliced = sliced;
@@ -109,13 +114,15 @@ static std::string compactJson(json_t* j) {
 	return s;
 }
 
-void Spools::load(const std::string& path, std::shared_ptr<SavedLoop> saved) {
-	loading = true;
-	currentPath = path;
-	std::string embedded = saved ? system::join(getPatchStorageDirectory(), "loop.wav") : "";
+void Spools::load(const std::string& path, std::shared_ptr<SavedLoop> saved, int slot) {
+	if (slot < 0) slot = editSlot;
+	Slot& st = slots[slot];
+	st.loading = true;
+	st.path = path;
+	std::string embedded = saved ? system::join(getPatchStorageDirectory(), embedName(slot)) : "";
 	bool autoSlicing;
 	SliceSettings slicing = slicingNow(&autoSlicing);
-	worker->post([this, path, saved, embedded, slicing, autoSlicing] {
+	worker->post([this, &st, slot, path, saved, embedded, slicing, autoSlicing] {
 		std::string err;
 		std::shared_ptr<Loop> l = path.empty() ? nullptr : loadLoop(path, &err);
 		bool fromEmbed = false;
@@ -139,22 +146,23 @@ void Spools::load(const std::string& path, std::shared_ptr<SavedLoop> saved) {
 			if (fromEmbed) l->sourcePath = path;
 			std::string text = compactJson(loopToJson(*l));
 			// A fresh auto-slice is written out at once; anything else only once it is edited.
-			if (l->sliced == SliceSource::Auto && !saved) writeSidecar(path, text);
+			if (l->sliced == SliceSource::Auto && !saved) writeSidecar(st, path, text);
 			{
 				std::lock_guard<std::mutex> lock(statusMutex);
-				sidecarText = text;
+				st.sidecarText = text;
 				status.clear();
 			}
-			sidecarReadOnly = false;
-			publish(l);
+			st.sidecarReadOnly = false;
+			publish(l, slot);
 		}
 		else setStatus(err);
-		loading = false;
+		st.loading = false;
 	});
 }
 
 void Spools::refreshFolder(bool force) {
-	const std::string dir = currentPath.empty() ? "" : system::getDirectory(currentPath);
+	const std::string& path = edit().path;
+	const std::string dir = path.empty() ? "" : system::getDirectory(path);
 	if (!force && dir == folderDir) return;
 	folderDir = dir;
 	std::vector<std::string> names;
@@ -169,7 +177,7 @@ void Spools::refreshFolder(bool force) {
 
 int Spools::folderIndex() {
 	refreshFolder();
-	auto it = std::find(folderLoops.begin(), folderLoops.end(), system::getFilename(currentPath));
+	auto it = std::find(folderLoops.begin(), folderLoops.end(), system::getFilename(edit().path));
 	return it == folderLoops.end() ? -1 : int(it - folderLoops.begin());
 }
 
@@ -179,7 +187,7 @@ void Spools::browse(int delta) {
 	if (i >= 0) load(system::join(folderDir, folderLoops[i]));
 }
 
-void Spools::writeSidecar(const std::string& audioPath, std::string text) {
+void Spools::writeSidecar(Slot& s, const std::string& audioPath, std::string text) {
 	if (!writeSidecars || audioPath.empty()) return;
 	const FileStamp stamp = fileStamp(audioPath);
 	if (!stamp.ok) return;  // playing from the embedded copy: the original is gone
@@ -191,28 +199,30 @@ void Spools::writeSidecar(const std::string& audioPath, std::string text) {
 	char* c = json_dumps(root, JSON_INDENT(1) | JSON_SORT_KEYS);
 	json_decref(root);
 	if (!c) return;
-	sidecarReadOnly = !writeFileAtomic(sidecarPath(audioPath), (const uint8_t*)c, strlen(c));
+	s.sidecarReadOnly = !writeFileAtomic(sidecarPath(audioPath), (const uint8_t*)c, strlen(c));
 	free(c);
 }
 
 void Spools::syncSidecar() {
-	auto l = loop();
-	if (!l || loading) return;
 	const double now = system::getTime();
-	if (l.get() != sidecarSeen) {
-		sidecarSeen = l.get();
-		sidecarDue = now + 1;
-		return;
+	for (Slot& s : slots) {
+		auto l = s.loop();
+		if (!l || s.loading) continue;
+		if (l.get() != s.sidecarSeen) {
+			s.sidecarSeen = l.get();
+			s.sidecarDue = now + 1;
+			continue;
+		}
+		if (!s.sidecarDue || now < s.sidecarDue) continue;
+		s.sidecarDue = 0;
+		std::string text = compactJson(loopToJson(*l));
+		{
+			std::lock_guard<std::mutex> lock(statusMutex);
+			if (text == s.sidecarText) continue;
+			s.sidecarText = text;
+		}
+		worker->post([this, &s, path = l->sourcePath, text] { writeSidecar(s, path, text); });
 	}
-	if (!sidecarDue || now < sidecarDue) return;
-	sidecarDue = 0;
-	std::string text = compactJson(loopToJson(*l));
-	{
-		std::lock_guard<std::mutex> lock(statusMutex);
-		if (text == sidecarText) return;
-		sidecarText = text;
-	}
-	worker->post([this, path = l->sourcePath, text] { writeSidecar(path, text); });
 }
 
 std::shared_ptr<SavedLoop> readSidecar(const std::string& audioPath) {
@@ -232,12 +242,12 @@ std::shared_ptr<SavedLoop> readSidecar(const std::string& audioPath) {
 void Spools::postEdit(const char* name, std::function<std::shared_ptr<Loop>(const Loop&)> edit, int sliceBefore, int sliceAfter) {
 	auto cur = loop();
 	if (!cur) return;
-	worker->post([this, cur, name, edit, sliceBefore, sliceAfter] {
+	worker->post([this, slot = editSlot, cur, name, edit, sliceBefore, sliceAfter] {
 		std::shared_ptr<const Loop> next = edit(*cur);
 		if (!next) return;
-		publish(next);
+		publish(next, slot);
 		std::lock_guard<std::mutex> lock(editsMutex);
-		finishedEdits.push_back({name, cur, next, sliceBefore, sliceAfter});
+		finishedEdits.push_back({slot, name, cur, next, sliceBefore, sliceAfter});
 	});
 }
 
@@ -247,18 +257,20 @@ void Spools::flushHistory() {
 		std::lock_guard<std::mutex> lock(editsMutex);
 		done.swap(finishedEdits);
 	}
-	for (auto& e : done) commitEdit(e.before, e.after, e.name, false, e.sliceBefore, e.sliceAfter);  // already published; this only records it
+	for (auto& e : done) commitEdit(e.before, e.after, e.name, false, e.sliceBefore, e.sliceAfter, e.slot);  // already published; this only records it
 }
 
 void Spools::ensureFeatures() {
-	auto cur = loop();
-	if (!cur || cur->features || featuresFor == cur.get()) return;
-	featuresFor = cur.get();
-	worker->post([this, cur] {
-		auto l = std::make_shared<Loop>(*cur);
-		l->features = std::make_shared<const std::vector<SliceFeatures>>(analyzeSlices(*cur));
-		exchange.replace(cur, l);  // derived data only: no undo step, and dropped if an edit got there first
-	});
+	for (Slot& s : slots) {
+		auto cur = s.loop();
+		if (!cur || cur->features || s.featuresFor == cur.get()) continue;
+		s.featuresFor = cur.get();
+		worker->post([&s, cur] {
+			auto l = std::make_shared<Loop>(*cur);
+			l->features = std::make_shared<const std::vector<SliceFeatures>>(analyzeSlices(*cur));
+			s.exchange.replace(cur, l);  // derived data only: no undo step, and dropped if an edit got there first
+		});
+	}
 }
 
 void Spools::sliceEvenly(size_t count) {
@@ -291,7 +303,7 @@ void Spools::reslice(int sliceBefore, int sliceAfter) {
 
 void Spools::watchSliceSelector() {
 	const int v = int(params[SLICE_PARAM].getValue());
-	if (sliceSeen < 0 || loading || !loop()) sliceSeen = v;
+	if (sliceSeen < 0 || edit().loading || !loop()) sliceSeen = v;
 	if (v == sliceSeen || APP->event->getDraggedWidget()) return;
 	int before = sliceSeen;
 	sliceSeen = v;
@@ -333,11 +345,11 @@ namespace {
 // Undo/redo of a slice-map edit: both versions share their audio, so this costs only the slice lists.
 struct LoopEditAction : history::ModuleAction {
 	std::shared_ptr<const Loop> before, after;
-	int sliceBefore = -1, sliceAfter = -1;
+	int slot = 0, sliceBefore = -1, sliceAfter = -1;
 	void apply(std::shared_ptr<const Loop> l, int slice) {
 		auto* m = dynamic_cast<Spools*>(APP->engine->getModule(moduleId));
 		if (!m) return;
-		m->publish(l);
+		m->publish(l, slot);
 		if (slice >= 0) m->params[Spools::SLICE_PARAM].setValue(float(m->sliceSeen = slice));
 	}
 	void undo() override { apply(before, sliceBefore); }
@@ -346,9 +358,10 @@ struct LoopEditAction : history::ModuleAction {
 }
 
 void Spools::commitEdit(std::shared_ptr<const Loop> before, std::shared_ptr<const Loop> after, const std::string& name, bool publishIt,
-	int sliceBefore, int sliceAfter) {
+	int sliceBefore, int sliceAfter, int slot) {
 	if (!after) return;
-	if (publishIt) publish(after);
+	if (slot < 0) slot = editSlot;
+	if (publishIt) publish(after, slot);
 	if (!before || before == after) return;
 	if (!APP->history) return;
 	auto* h = new LoopEditAction;
@@ -356,6 +369,7 @@ void Spools::commitEdit(std::shared_ptr<const Loop> before, std::shared_ptr<cons
 	h->name = name;
 	h->before = before;
 	h->after = after;
+	h->slot = slot;
 	h->sliceBefore = sliceBefore;
 	h->sliceAfter = sliceAfter;
 	APP->history->push(h);
@@ -381,7 +395,7 @@ void Spools::onReset(const ResetEvent& e) {
 
 void Spools::process(const ProcessArgs& args) {
 	// A different file waits for the next phrase start while anything plays (DESIGN §14.3); edits apply at once.
-	const Loop* l = exchange.acquire([&](const Loop* cur, const Loop* next) {
+	const Loop* l = slots[playSlot].exchange.acquire([&](const Loop* cur, const Loop* next) {
 		if (!cur || next->source == cur->source || phraseEnded) return false;
 		bool busy = false;
 		for (int c = 0; c < kMaxVoices; c++) {
@@ -485,11 +499,24 @@ void Spools::process(const ProcessArgs& args) {
 }
 
 void Spools::onSave(const SaveEvent& e) {
-	auto l = loop();
-	if (!embedAudio || !l || generation == savedGeneration) return;
-	std::string dir = createPatchStorageDirectory(), path = system::join(dir, "loop.wav");
+	if (!embedAudio) return;
+	for (int i = 0; i < kSlots; i++) saveSlot(i);
+}
+
+void Spools::saveSlot(int i) {
+	Slot& s = slots[i];
+	auto l = s.loop();
+	if (s.generation == s.savedGeneration) return;
+	if (!l) {
+		const std::string old = system::join(getPatchStorageDirectory(), embedName(i));
+		if (system::isFile(old)) system::remove(old);
+		s.savedGeneration = s.generation;
+		return;
+	}
+	std::string dir = createPatchStorageDirectory(), path = system::join(dir, embedName(i));
 	if (l->audio->seconds() > kMaxEmbedSeconds) {
 		system::remove(path);
+		s.savedGeneration = s.generation;
 		return;
 	}
 	LoopMeta meta;
@@ -501,7 +528,7 @@ void Spools::onSave(const SaveEvent& e) {
 	for (auto& s : l->slices) meta.cues.push_back({uint32_t(s.start), ""});
 	meta.spls = splsChunk(*l);
 	auto bytes = writeWav(*l->audio, meta, SampleFormat::Float32);
-	if (spools::writeFile(path, bytes.data(), bytes.size())) savedGeneration = generation;
+	if (spools::writeFile(path, bytes.data(), bytes.size())) s.savedGeneration = s.generation;
 }
 
 json_t* sliceParamsToJson(const SliceParams& p) {
@@ -518,6 +545,9 @@ json_t* sliceParamsToJson(const SliceParams& p) {
 	num("decay", p.decay);
 	num("loopStart", p.loopStart);
 	num("loopEnd", p.loopEnd);
+	num("cvA", p.cvA);
+	num("cvB", p.cvB);
+	if (p.mute) json_object_set_new(j, "mute", json_true());
 	if (p.pingPong) json_object_set_new(j, "pingPong", json_true());
 	if (p.reverse) json_object_set_new(j, "reverse", json_true());
 	if (p.tail != TailMode::Inherit) json_object_set_new(j, "tail", json_integer(int(p.tail)));
@@ -537,6 +567,9 @@ void sliceParamsFromJson(json_t* j, SliceParams& p) {
 	num("decay", p.decay);
 	num("loopStart", p.loopStart);
 	num("loopEnd", p.loopEnd);
+	num("cvA", p.cvA);
+	num("cvB", p.cvB);
+	p.mute = json_is_true(json_object_get(j, "mute"));
 	p.pingPong = json_is_true(json_object_get(j, "pingPong"));
 	p.reverse = json_is_true(json_object_get(j, "reverse"));
 	if (json_t* t = json_object_get(j, "tail")) p.tail = TailMode(clamp(int(json_integer_value(t)), 0, int(TailMode::Stretch)));
@@ -589,15 +622,55 @@ json_t* Spools::dataToJson() {
 	json_object_set_new(js, "snap", json_real(slicing.snap));
 	json_object_set_new(root, "slicing", js);
 	json_object_set_new(root, "cropUnit", json_integer(int(cropUnit)));
-	if (auto l = loop()) {
-		json_t* j = loopToJson(*l);
-		json_object_set_new(j, "path", json_string(l->sourcePath.c_str()));
-		json_object_set_new(root, "loop", j);
+	json_t* slotsJ = json_array();
+	for (Slot& s : slots) {
+		auto l = s.loop();
+		json_t* j = json_null();
+		if (l) {
+			j = loopToJson(*l, true);
+			json_object_set_new(j, "path", json_string(l->sourcePath.c_str()));
+			json_object_set_new(j, "pattern", json_integer(s.pattern));
+		}
+		json_array_append_new(slotsJ, j);
 	}
+	json_object_set_new(root, "slots", slotsJ);
+	json_object_set_new(root, "editSlot", json_integer(editSlot));
+	json_object_set_new(root, "playSlot", json_integer(playSlot));
 	return root;
 }
 
-json_t* loopToJson(const Loop& l) {
+json_t* patternsToJson(const PatternBank& bank) {
+	json_t* a = json_array();
+	for (auto& p : bank) {
+		json_t* jp = json_object();
+		json_object_set_new(jp, "steps", json_integer(p.steps));
+		json_t* clips = json_array();
+		for (auto& c : p.clips) json_array_append_new(clips, json_pack("[iif]", c.step, c.slice, double(c.length)));
+		json_object_set_new(jp, "clips", clips);
+		json_array_append_new(a, jp);
+	}
+	return a;
+}
+
+void patternsFromJson(json_t* j, PatternBank& bank) {
+	size_t i;
+	json_t* jp;
+	json_array_foreach(j, i, jp) {
+		if (i >= bank.size()) break;
+		Pattern p;
+		p.steps = int(json_integer_value(json_object_get(jp, "steps")));
+		p.clips.clear();
+		size_t k;
+		json_t* jc;
+		json_array_foreach(json_object_get(jp, "clips"), k, jc)
+			p.clips.push_back({int(json_integer_value(json_array_get(jc, 0))), int(json_integer_value(json_array_get(jc, 1))),
+				float(json_number_value(json_array_get(jc, 2)))});
+		p.normalize();
+		bank[i] = p;
+	}
+}
+
+json_t* loopToJson(const Loop& l, bool withPatterns) {
 	json_t* j = json_object();
 	json_object_set_new(j, "cropStart", json_integer(json_int_t(l.crop.start)));
 	json_object_set_new(j, "cropEnd", json_integer(json_int_t(l.crop.end)));
@@ -615,6 +688,8 @@ json_t* loopToJson(const Loop& l) {
 		json_array_append_new(slices, js);
 	}
 	json_object_set_new(j, "slices", slices);
+	if (withPatterns && !std::all_of(l.patterns.begin(), l.patterns.end(), [](const Pattern& p) { return p.isDefault(); }))
+		json_object_set_new(j, "patterns", patternsToJson(l.patterns));
 	return j;
 }
 
@@ -638,6 +713,7 @@ std::shared_ptr<SavedLoop> savedLoopFromJson(json_t* j) {
 		sliceParamsFromJson(js, s.p);
 		saved->slices.push_back(s);
 	}
+	patternsFromJson(json_object_get(j, "patterns"), saved->patterns);
 	return saved;
 }
 
@@ -664,10 +740,20 @@ void Spools::dataFromJson(json_t* root) {
 		if (json_t* x = json_object_get(js, "snap")) slicing.snap = clamp(float(json_number_value(x)), 0.f, 1.f);
 	}
 	if (json_t* x = json_object_get(root, "cropUnit")) cropUnit = CropSpec::Unit(clamp(int(json_integer_value(x)), 0, 2));
-	json_t* j = json_object_get(root, "loop");
-	if (!j) return;
-	auto saved = savedLoopFromJson(j);
-	json_t* path = json_object_get(j, "path");
-	load(path ? json_string_value(path) : "", saved);
-	savedGeneration = generation + 1;  // the embedded file on disk already matches what we are loading
+	auto restore = [&](json_t* j, int slot) {
+		if (!json_is_object(j)) return;
+		Slot& s = slots[slot];
+		s.pattern = clamp(int(json_integer_value(json_object_get(j, "pattern"))), 0, kPatterns - 1);
+		json_t* path = json_object_get(j, "path");
+		load(path ? json_string_value(path) : "", savedLoopFromJson(j), slot);
+		s.savedGeneration = s.generation + 1;  // the embedded file on disk already matches what we are loading
+	};
+	if (json_t* a = json_object_get(root, "slots")) {
+		size_t i;
+		json_t* j;
+		json_array_foreach(a, i, j) if (i < size_t(kSlots)) restore(j, int(i));
+	}
+	else restore(json_object_get(root, "loop"), 0);  // before 2.14: one loop
+	editSlot = clamp(int(json_integer_value(json_object_get(root, "editSlot"))), 0, kSlots - 1);
+	playSlot = clamp(int(json_integer_value(json_object_get(root, "playSlot"))), 0, kSlots - 1);
 }

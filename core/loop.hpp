@@ -7,6 +7,7 @@
 #include "analysis.hpp"
 #include "features.hpp"
 #include "audio.hpp"
+#include "pattern.hpp"
 
 namespace spools {
 
@@ -36,6 +37,8 @@ struct SliceParams {
 	// from the transient end to the slice end.
 	float loopStart = 0, loopEnd = 0;
 	bool pingPong = false;
+	float cvA = 0, cvB = 0;             // volts, on the CV A and CV B outputs while the slice plays
+	bool mute = false;
 	bool hasLoopPoints() const { return loopEnd > loopStart; }
 };
 
@@ -77,6 +80,7 @@ struct Loop {
 	std::shared_ptr<const WaveformMips> mips;  // shared by slice edits of the same crop
 	std::shared_ptr<const OnsetEnvelope> onsets;  // cached analysis of `audio`, or null
 	std::shared_ptr<const std::vector<SliceFeatures>> features;  // one per slice, or null until analysed
+	PatternBank patterns;                    // slice arrangements (DESIGN §15.3)
 	std::string spls;                        // Spools' own WAV chunk as loaded (JSON), applied by the module
 
 	size_t sliceEnd(size_t i) const { return i + 1 < slices.size() ? slices[i + 1].start : audio->frames; }

@@ -2,6 +2,15 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.14.1
+
+The start of the slice-pattern sequencer (DESIGN §15). Nothing changes on the panel yet.
+
+- **Eight loop slots.** Each holds its own file, slices, per-slice settings, patterns and embedded audio (`loop.wav` for slot 1, `slot2.wav` … `slot8.wav`). The panel still shows and plays slot 1. Undo, sidecar writes and slice analysis follow the slot they belong to.
+- **Patterns.** Each loop carries eight patterns of clips (step, slice, length) on a grid of 1–64 steps. A new pattern is slice 1 on step 1, so the loop plays straight through. Splitting, merging, cropping and re-slicing keep each clip on the slice that holds its old start; clips whose audio was cropped away are dropped.
+- **Per-slice CV A, CV B and mute** values, saved with the other per-slice settings (patch, sidecar and `spls` chunk).
+- Patches from 2.13 and earlier load into slot 1.
+
 ## 2.13.3
 
 - Folder browser in the screen's header: ◂ ▸ load the previous or next loop in the folder, and the file name opens a list of the folder's loops (natural order, split into submenus when long). The header shows the file's place in the folder.

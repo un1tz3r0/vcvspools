@@ -71,6 +71,7 @@ std::shared_ptr<Loop> autoSlice(const Loop& old, const SliceSettings& s, bool de
 	loop->meterDen = old.meterDen;
 	loop->onsets = env;
 	loop->sliced = SliceSource::Auto;
+	carryPatterns(old, *loop);
 	return loop;
 }
 

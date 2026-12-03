@@ -120,6 +120,8 @@ Every input is polyphonic; channel *n* drives voice *n*. Each knob's CV jack is 
 
 The patch stores the slice map and per-slice settings, and they take precedence over a sidecar file. Patches from before 2.12 load with their slices and per-slice settings; settings for controls that no longer exist are dropped. With **Embed audio in patch** on (the default), the cropped loop (up to 5 minutes) is saved inside the patch too, so it opens on another machine without the original file.
 
+From 2.14 Spools has eight loop slots, each with its own file, slices, per-slice settings and eight patterns, and the patch stores all of them with each slot's audio embedded separately. Slots, patterns and their controls arrive over 2.14–2.16 (DESIGN §15); until then the panel shows and plays slot 1. Patches from 2.13 and earlier load into slot 1.
+
 ## Supported files
 
 WAV (16/24/32-bit PCM, 32-bit float, RF64), AIFF/AIFC, Wave64, FLAC, MP3 and Ogg Vorbis. Stereo and mono files play as they are. Files with more channels use the first two. Files longer than 30 minutes are rejected.
