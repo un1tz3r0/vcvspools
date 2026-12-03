@@ -96,8 +96,34 @@ Spools::~Spools() { worker.reset(); }
 
 void Spools::publish(std::shared_ptr<const Loop> l, int slot) {
 	Slot& s = slots[slot < 0 ? editSlot : slot];
+	s.filled = bool(l);
 	s.exchange.publish(std::move(l));
 	s.generation++;
+}
+
+void Spools::queueSlot(int slot) {
+	slot = clamp(slot, 0, kSlots - 1);
+	editSlot = slot;
+	queuedSlot = slot == playSlot ? -1 : slot;
+}
+
+void Spools::queuePattern(int pattern) {
+	Slot& s = edit();
+	pattern = clamp(pattern, 0, kPatterns - 1);
+	if (editSlot == playSlot) {
+		s.queuedPattern = pattern == s.pattern ? -1 : pattern;
+		params[PATTERN_PARAM].setValue(float(pattern));
+	}
+	else s.pattern = pattern;  // nothing is playing it: switch at once
+}
+
+void Spools::clearSlot(int slot) {
+	Slot& s = slots[clamp(slot, 0, kSlots - 1)];
+	s.path.clear();
+	s.queuedPattern = -1;
+	s.pattern = 0;
+	publish(nullptr, slot);
+	if (slot == editSlot) refreshFolder(true);
 }
 
 std::string Spools::embedName(int slot) { return slot == 0 ? "loop.wav" : string::f("slot%d.wav", slot + 1); }
@@ -402,6 +428,7 @@ void Spools::onReset(const ResetEvent& e) {
 	barBeats = 0;
 	barsPerCycle = 0;
 	gridSteps = 16;
+	launchAt = 0;
 	slicing = {};
 	cropUnit = CropSpec::Seconds;
 	selection.clear();
@@ -411,9 +438,10 @@ void Spools::onReset(const ResetEvent& e) {
 void Spools::process(const ProcessArgs& args) {
 	Slot& ps = slots[playSlot];
 	// A different file waits for the pattern's end while a clip plays (DESIGN §15.4); edits apply at once.
-	const Loop* l = ps.exchange.acquire([&](const Loop* cur, const Loop* next) {
+	const Loop* acquired = ps.exchange.acquire([&](const Loop* cur, const Loop* next) {
 		return cur && next->source != cur->source && patternVoices.playing(patternVoices.main()) && !patternEnded;
 	});
+	const Loop* l = ps.filled ? acquired : nullptr;  // a cleared slot plays silence
 	patternEnded = false;
 
 	const bool clockConnected = inputs[CLOCK_INPUT].isConnected();
@@ -427,27 +455,60 @@ void Spools::process(const ProcessArgs& args) {
 	lastBeat = beat;
 	if (dBeat > 0 && dBeat < 1) patternBeat += dBeat * mult;
 	const bool reset = resetTrigger.process(inputs[RESET_INPUT].getVoltage(), 0.1f, 1.f);
-
 	activeChannels = PatternVoices::kVoices;
 	for (int id = 0; id < OUTPUTS_LEN; id++) outputs[id].setChannels(1);
-	if (!l) {
-		for (int id = 0; id < OUTPUTS_LEN; id++) outputs[id].setVoltage(0.f);
-		patternVoices.reset();
-		stepClock.restart();
-		for (int v = 0; v < PatternVoices::kVoices; v++) { playheads[v] = -1.f; playingSlice[v] = -1; }
-		return;
+
+	// Slot and pattern requests (DESIGN §15.4): SLT/PAT when patched, otherwise the PATTERN knob.
+	const int knobPattern = clamp(int(params[PATTERN_PARAM].getValue()), 0, kPatterns - 1);
+	if (inputs[SLOT_PATTERN_INPUT].isConnected()) {
+		bool filled[kSlots];
+		for (int i = 0; i < kSlots; i++) filled[i] = slots[i].filled;
+		const SlotPattern sp = decodeSlotPattern(inputs[SLOT_PATTERN_INPUT].getVoltage(), knobPattern, kSlots, kPatterns);
+		const int target = nextFilled(sp.slot, filled, kSlots);
+		if (target >= 0) {
+			queuedSlot = target == playSlot ? -1 : target;
+			slots[target].queuedPattern = sp.pattern == slots[target].pattern ? -1 : sp.pattern;
+		}
+	}
+	else if (knobPattern != lastKnobPattern) {
+		if (lastKnobPattern >= 0) ps.queuedPattern = knobPattern == ps.pattern ? -1 : knobPattern;
+		lastKnobPattern = knobPattern;
 	}
 
-	// Pattern steps (DESIGN §15.3).
-	const Pattern& pat = l->patterns[size_t(clamp(ps.pattern.load(), 0, kPatterns - 1))];
+	// Pattern steps (DESIGN §15.3). An empty slot keeps the clock running on a plain 16-step bar.
+	static const Pattern kEmpty;
+	const double beatsPerBar = l ? 4.0 * l->meterNum / std::max(1, l->meterDen) : 4.0;
 	StepClock::Settings ss;
 	ss.stepsPerBar = gridSteps;
-	ss.beatsPerBar = 4.0 * l->meterNum / std::max(1, l->meterDen);
+	ss.beatsPerBar = beatsPerBar;
 	ss.mult = mult;
-	ss.patternSteps = pat.steps;
+	ss.patternSteps = l ? l->patterns[size_t(clamp(ps.pattern.load(), 0, kPatterns - 1))].steps : kEmpty.steps;
 	const StepClock::Out st = stepClock.process(beat, reset, ss);
 	playStep = st.step;
 	if (st.end) { endPulse.trigger(1e-3f); patternEnded = true; }
+	if ((st.end || reset) && ps.queuedPattern >= 0) {
+		ps.pattern = ps.queuedPattern.load();
+		ps.queuedPattern = -1;
+	}
+	const int q = queuedSlot;
+	if (q >= 0 && q != playSlot && (reset || launchDue(LaunchAt(launchAt.load()), st, gridSteps, beatsPerBar))) {
+		Slot& ns = slots[q];
+		if (ns.queuedPattern >= 0) { ns.pattern = ns.queuedPattern.load(); ns.queuedPattern = -1; }
+		playSlot = q;
+		queuedSlot = -1;
+		stepClock.restart();  // the new slot starts its pattern on the next sample
+		l = nullptr;
+	}
+	if (!l) {
+		for (int id = 0; id < OUTPUTS_LEN; id++) outputs[id].setVoltage(0.f);
+		outputs[END_OUTPUT].setVoltage(endPulse.process(args.sampleTime) ? 10.f : 0.f);
+		outputs[EOC_OUTPUT].setVoltage(outputs[END_OUTPUT].getVoltage());
+		patternVoices.reset();
+		internalDelay = -1;
+		for (int v = 0; v < PatternVoices::kVoices; v++) { playheads[v] = -1.f; playingSlice[v] = -1; }
+		return;
+	}
+	const Pattern& pat = l->patterns[size_t(clamp(ps.pattern.load(), 0, kPatterns - 1))];
 	bool stepTrig = false;
 	if (st.edge)
 		for (auto& c : pat.clips)
@@ -633,6 +694,7 @@ json_t* Spools::dataToJson() {
 	json_object_set_new(root, "barBeats", json_real(barBeats));
 	json_object_set_new(root, "barsPerCycle", json_integer(barsPerCycle));
 	json_object_set_new(root, "gridSteps", json_integer(gridSteps));
+	json_object_set_new(root, "launchAt", json_integer(launchAt));
 	json_object_set_new(root, "displayPage", json_integer(displayPage));
 	json_object_set_new(root, "viewStart", json_real(viewStart));
 	json_object_set_new(root, "viewSpan", json_real(viewSpan));
@@ -753,6 +815,7 @@ void Spools::dataFromJson(json_t* root) {
 	if (json_t* x = json_object_get(root, "viewStart")) viewStart = clamp(float(json_number_value(x)), 0.f, 1.f - viewSpan);
 	// Before 2.12 the mode was a setting rather than a panel selector.
 	if (json_t* x = json_object_get(root, "mode")) params[MODE_PARAM].setValue(json_integer_value(x) == kLoopMode ? 1.f : 0.f);
+	if (json_t* x = json_object_get(root, "launchAt")) launchAt = clamp(int(json_integer_value(x)), 0, int(LaunchAt::Now));
 	if (json_t* x = json_object_get(root, "gridSteps")) gridSteps = clamp(int(json_integer_value(x)), 1, 64);
 	if (json_t* x = json_object_get(root, "barsPerCycle")) barsPerCycle = clamp(int(json_integer_value(x)), 0, 64);
 	if (json_t* js = json_object_get(root, "slicing")) {

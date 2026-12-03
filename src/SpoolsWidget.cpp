@@ -341,6 +341,7 @@ struct SpoolsWidget : ModuleWidget {
 		auto* m = getModule<Spools>();
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuItem("Load sample…", "", [=] { chooseFile(m); }));
+		if (m) menu->addChild(createMenuItem(string::f("Clear slot %d", m->editSlot + 1), "", [=] { m->clearSlot(m->editSlot); }, !m->loop()));
 		menu->addChild(createSubmenuItem("Slice evenly", "", [=](Menu* sub) {
 			for (int n : {1, 2, 4, 8, 16, 32, 64})
 				sub->addChild(createMenuItem(string::f("%d slices", n), "", [=] { m->sliceEvenly(size_t(n)); }));

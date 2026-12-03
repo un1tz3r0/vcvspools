@@ -8,6 +8,7 @@
 #include "core/patternvoices.hpp"
 #include "core/exchange.hpp"
 #include "core/stepclock.hpp"
+#include "core/switching.hpp"
 #include "core/length.hpp"
 #include "core/loop.hpp"
 #include "core/slicing.hpp"
@@ -34,6 +35,8 @@ struct Slot {
 	std::string path;                          // the file last asked for (UI thread)
 	std::atomic<bool> loading{false};
 	std::atomic<int> pattern{0};               // pattern being played and edited
+	std::atomic<int> queuedPattern{-1};        // starts at the pattern's end (or at once while the slot isn't playing)
+	std::atomic<bool> filled{false};           // holds a loop; the audio thread can't ask the exchange
 	// Sidecar files (DESIGN §14.4): the slice map as last loaded or written, and the pending write (UI thread).
 	std::string sidecarText;                   // under Spools::statusMutex
 	const spools::Loop* sidecarSeen = nullptr;
@@ -99,6 +102,12 @@ struct Spools : Module {
 	Slot slots[kSlots];
 	int editSlot = 0;                // slot shown and edited on the display (UI thread)
 	std::atomic<int> playSlot{0};    // slot the audio thread plays
+	std::atomic<int> queuedSlot{-1}; // slot to start at the next launch point
+	std::atomic<int> launchAt{0};    // spools::LaunchAt
+	int lastKnobPattern = -1;        // audio thread
+	void queueSlot(int slot);        // UI: a pad click (DESIGN §15.4)
+	void queuePattern(int pattern);  // UI: a pattern button, for the edited slot
+	void clearSlot(int slot);        // UI: empties the slot
 	Slot& edit() { return slots[editSlot]; }
 	spools::TimeBase timebase;
 	// Pattern engine (DESIGN §15.3, audio thread).
