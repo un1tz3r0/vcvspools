@@ -60,10 +60,10 @@ math::Rect patRect(const DisplayContext& ctx, int i) {
 struct Steps {
 	float x0 = kLaneX, x1, top = kPatT, bottom;
 	int shown;
-	Steps(const DisplayContext& ctx, const Pattern& p, int perBar) {
+	Steps(const DisplayContext& ctx, const Pattern& p) {
 		x1 = ctx.area.size.x - kPad;
 		bottom = ctx.area.size.y - 6;
-		perBar = std::max(1, perBar);
+		const int perBar = gridStepsPerBar(p.opt.grid);
 		shown = std::min(Pattern::kMaxSteps, std::max(perBar, (p.steps + perBar - 1) / perBar * perBar));
 	}
 	float w() const { return (x1 - x0) / float(shown); }
@@ -330,7 +330,7 @@ struct LoopPage : Page {
 		}
 		if (pos.y >= kRulerT && pos.x >= kLaneX) {
 			const Pattern p = shown(m, l);
-			const Steps st(ctx, p, m->gridSteps);
+			const Steps st(ctx, p);
 			stepW = st.w();
 			if (pos.y < kPatT) {  // the ruler: the end marker sets the pattern's length
 				if (std::fabs(pos.x - st.x(p.steps)) <= 8) drag = Drag::End;
@@ -425,7 +425,7 @@ struct LoopPage : Page {
 			}
 			case Drag::Pick: {
 				const Pattern base = shown(m, l);
-				const Steps st(ctx, base, m->gridSteps);
+				const Steps st(ctx, base);
 				ghost = pos.y >= kPatT - 4 && !playView(ctx);
 				ghostDelete = false;
 				ghostStep = clamp(st.at(pos.x), 0, base.steps - 1);
@@ -441,7 +441,7 @@ struct LoopPage : Page {
 			}
 			case Drag::Clip: {
 				const Pattern base = shown(m, l);
-				const Steps st(ctx, base, m->gridSteps);
+				const Steps st(ctx, base);
 				const Vec d = pos.minus(pressPos);
 				if (!clipMode && std::max(std::fabs(d.x), std::fabs(d.y)) > 3) clipMode = std::fabs(d.x) >= std::fabs(d.y) ? 1 : 2;
 				Pattern p = base;
@@ -648,8 +648,8 @@ struct LoopPage : Page {
 		const Loop& l = *ctx.loop;
 		const int pi = m->shownPattern();
 		const Pattern& p = l.patterns[size_t(pi)];
-		const int perBar = std::max(1, m->gridSteps.load());
-		const Steps st(ctx, p, perBar);
+		const int perBar = gridStepsPerBar(p.opt.grid);
+		const Steps st(ctx, p);
 		const int perBeat = std::max(1, perBar / std::max(1, l.meterNum * 4 / std::max(1, l.meterDen)));
 
 		for (int s = 0; s <= st.shown; s++) {

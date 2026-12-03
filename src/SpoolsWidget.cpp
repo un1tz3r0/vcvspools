@@ -314,7 +314,7 @@ struct SpoolsWidget : ModuleWidget {
 			{S::PATTERN_PARAM, S::SLOT_PATTERN_INPUT, "PATTERN", "SLT/PAT"},
 			{S::STEP_LENGTH_PARAM, S::STEP_LENGTH_INPUT, "LENGTH", "LEN CV"},
 			{S::PITCH_PARAM, S::VOCT_INPUT, "PITCH", "V/OCT"},
-			{S::LOOP_PARAM, S::LOOP_INPUT, "LOOP", "LOOP CV"},
+			{S::OFFSET_PARAM, S::OFFSET_INPUT, "OFFSET", "OFS CV"},
 		};
 		for (int i = 0; i < kColumns; i++) {
 			const float x = columnX(i);

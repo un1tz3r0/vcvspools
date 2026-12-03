@@ -26,23 +26,3 @@ TEST_CASE("empty slots are skipped to the next filled one above") {
 	bool none[8] = {};
 	CHECK(nextFilled(2, none, 8) == -1);
 }
-
-TEST_CASE("launch points") {
-	StepClock::Out st;
-	st.edge = true;
-	st.step = 4;
-	CHECK(launchDue(LaunchAt::Now, {}, 16, 4));
-	CHECK(launchDue(LaunchAt::Beat, st, 16, 4));
-	CHECK_FALSE(launchDue(LaunchAt::Bar, st, 16, 4));
-	CHECK_FALSE(launchDue(LaunchAt::PatternEnd, st, 16, 4));
-	st.step = 16;
-	CHECK(launchDue(LaunchAt::Bar, st, 16, 4));
-	st.step = 5;
-	CHECK_FALSE(launchDue(LaunchAt::Beat, st, 16, 4));
-	st.step = 0;
-	st.end = true;
-	CHECK(launchDue(LaunchAt::PatternEnd, st, 16, 4));
-	st.edge = false;
-	st.step = 4;
-	CHECK_FALSE(launchDue(LaunchAt::Beat, st, 16, 4));
-}

@@ -14,7 +14,7 @@ public:
 		int semitones = 0;        // INDEX
 		float length = 1;         // the clip's length times LENGTH: a multiple of `gapSeconds`
 		double gapSeconds = 0;    // time to the next clip
-		float loopShift = 0;      // LOOP, -1..1
+		double elapsedBeats = 0;  // pattern beats since the clip's step, when starting mid-clip (Continue)
 	};
 
 	void launch(const Launch& l) { pending = l; hasPending = true; }

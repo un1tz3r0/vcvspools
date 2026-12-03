@@ -30,7 +30,7 @@ While a clip is playing, a newly loaded loop waits for the end of the pattern. T
 The panel is 40 HP and follows Rack's light or dark panel setting. (The picture is the approved mock; the display is redrawn to match it in 2.16.)
 
 - **Display** across the top: the file row, the loop with its slices, and the slice parameters (DESIGN §15.2). It stays dark on both panel themes and takes its colours from one accent hue: right-click → **Display → Colour** offers the twelve hues of the colour wheel, red by default. The waveform is coloured by its spectrum: red where it is mostly bass (below 250 Hz), green for the mids and blue for the highs (above 4 kHz), mixed in proportion. **Display → Waveform → Per-slice palette** colours whole slices from four hues around the accent instead.
-- **Six knob columns**, each knob above its jack: RATE over CLOCK, MULT over RESET, PATTERN over SLT/PAT, LENGTH over LEN CV, PITCH over V/OCT, and LOOP over LOOP CV.
+- **Six knob columns**, each knob above its jack: RATE over CLOCK, MULT over RESET, PATTERN over SLT/PAT, LENGTH over LEN CV, PITCH over V/OCT, and OFFSET over OFS CV.
 - **INDEX** above **GATE**, beside the columns.
 - **Outputs** in the black box: PAT, TRIG, CV A and CV B on top; L, R, SLICE and END below. The dotted line from PAT to INDEX shows the normal, and disappears when INDEX is patched.
 
@@ -68,19 +68,32 @@ Below the strip, a step ruler and the **PATTERN** lane show the pattern being ed
 
 ### PLAY mode
 
-The **EDIT / PLAY** switch at the left of the tab row swaps the ruler and PATTERN lane for eight **slot pads** in two rows of four. Each pad shows its slot number, file name and the whole loop in miniature. The playing pad is outlined with ▶ and shows its playhead; a pad waiting for its launch point has a dashed outline and NEXT; an empty pad says *empty*. Click a pad to queue that slot (it starts at the point set in **Transport → Start a new slot**) and to open it for editing above; the edited slot is underlined. With an empty slot open, click the display to load a file into it.
+The **EDIT / PLAY** switch at the left of the tab row swaps the ruler and PATTERN lane for eight **slot pads** in two rows of four. Each pad shows its slot number, file name and the whole loop in miniature. The playing pad is outlined with ▶ and shows its playhead; a pad waiting for its launch point has a dashed outline and NEXT; an empty pad says *empty*. Click a pad to queue that slot (it starts at its pattern's **Start at** point, see below) and to open it for editing above; the edited slot is underlined. With an empty slot open, click the display to load a file into it.
 
 ## Playing patterns
 
 From 2.14 Spools is a slice-pattern sequencer (DESIGN §15). Playback always runs; RESET restarts the pattern at step 1.
 
-- **Steps.** A pattern is 1–64 steps on a grid of 16 per bar (right-click → **Transport → Grid**: 8, 12, 16, 24 or 32). The base tempo is **CLOCK** when patched, otherwise the **internal tempo** (the first loaded loop's BPM; right-click → **Internal tempo** to type, halve, double or tap it). **RATE** multiplies it smoothly from ×1/4 to ×4 (×1 at the centre) and **MULT** in powers of two from ×1/8 to ×8, with or without CLOCK.
+- **Steps.** A pattern is 1–64 steps on its own grid, 1/16 by default (1 bar down to 1/64; see *Pattern options*). The base tempo is **CLOCK** when patched, otherwise the **internal tempo** (the first loaded loop's BPM; right-click → **Internal tempo** to type, halve, double or tap it). **RATE** multiplies it smoothly from ×1/4 to ×4 (×1 at the centre) and **MULT** in powers of two from ×1/8 to ×8, with or without CLOCK.
 - **Clips.** Each step can hold a clip: a slice to start there. A clip plays the loop from its slice onward, each later slice starting at its own place in the loop, and carries on (wrapping round the loop) until the next clip starts. A new pattern is slice 1 on step 1, so the loop simply plays through. The pattern editor arrives in 2.16.
 - **GATE and INDEX.** A rising edge on GATE starts the slice that INDEX picks: C4 (0 V) is slice 1, and each semitone is one slice, wrapping both ways. Unpatched, GATE takes the pattern's own step triggers and INDEX takes **PAT**, the pattern's slice index. Patch INDEX through other modules (a quantizer, sample and hold, a random source) to change which slice each step plays; the step's trigger then waits 1 ms so the chain can answer.
-- **Length.** Each clip has a length (1.0 by default), multiplied by **Step length** (0.25–4; LEN CV adds 1.0 per volt). At 1.0 a clip plays until the next one starts; below 1.0 it fades out early. Above 1.0 it rings on under the next clip as a tail: the slice that was sounding loops between its loop points, with a short crossfade, for the extra part of the gap, while the next clip plays normally. **Loop** (and LOOP CV, 20 % per volt) slides every tail's loop window by up to its own length either way. Four voices play at once; a fifth clip takes over the oldest tail.
-- **Patterns and slots.** Each of the eight slots has its own loop and eight patterns. The **Pattern** knob picks the playing slot's pattern; a new pattern starts when the current one ends, or at once on RESET. **SLT/PAT**, when patched, picks both at 1 V/oct from C4: the octave is the slot (C4 slot 1 … C11 slot 8) and the semitone within it the pattern (C = 1 … G = 8, higher notes stay on 8), with the knob added to the semitone. Empty slots are skipped to the next filled one above. A new slot starts at the point set in right-click → **Transport → Start a new slot**: at the pattern end (default), on the next bar, on the next beat, or immediately. An empty slot plays silence but keeps its clock, so END keeps time. Right-click → **Clear slot** empties the slot being edited. The slot pads and pattern buttons arrive with the display in 2.16.
+- **Length.** Each clip has a length (1.0 by default), multiplied by **Step length** (0.25–4; LEN CV adds 1.0 per volt). At 1.0 a clip plays until the next one starts; below 1.0 it fades out early. Above 1.0 it rings on under the next clip as a tail: the slice that was sounding loops between its loop points, with a short crossfade, for the extra part of the gap, while the next clip plays normally. Four voices play at once; a fifth clip takes over the oldest tail.
+- **Patterns and slots.** Each of the eight slots has its own loop and eight patterns. The **Pattern** knob picks the playing slot's pattern; a new pattern starts at its **Start at** point, or at once on RESET. **SLT/PAT**, when patched, picks both at 1 V/oct from C4: the octave is the slot (C4 slot 1 … C11 slot 8) and the semitone within it the pattern (C = 1 … G = 8, higher notes stay on 8), with the knob added to the semitone. Empty slots are skipped to the next filled one above. A new slot starts at the **Start at** point of the pattern it switches to. An empty slot plays silence but keeps its clock, so END keeps time. Right-click → **Clear slot** empties the slot being edited. The slot pads and pattern buttons arrive with the display in 2.16.
 - **Pitch is independent of tempo.** PITCH plus V/OCT sets it, and a slice's own pitch adds to that.
 - **Muted slices** play silently: TRIG, SLICE and the CV outputs still follow them.
+- **OFFSET** (plus OFS CV, 20 % per volt, plus the pattern's own offset) shifts where the pattern reads by up to one whole cycle either way, all the time, so turning it scrubs through the pattern.
+
+### Pattern options
+
+Each pattern has its own options (DESIGN §16.3); the OPTS tab that edits them arrives in 2.17.6. The defaults play as before.
+
+- **Grid**: the step size, 1 bar, 1/2, 1/4, 1/8, 1/12, 1/16 (default), 1/24, 1/32 or 1/64.
+- **Start at**: when the pattern starts after a switch to it, from the Pattern knob, SLT/PAT, a pad or an end action: *now*, on the next 1/32, 1/16, 1/8, 1/4 or 1/2 bar, on the next 1, 2 or 4 bars, or at the *pattern end* (default). The incoming pattern's setting decides.
+- **Start from**: *Restart* (default) begins at step 1. *Continue* picks up the beat position the outgoing pattern had reached, wrapped to this pattern's length, so you can cut between loops without them starting over. The clip under that point starts with the slice that covers it.
+- **Loop**: a step range and a count. Play runs from step 1; at the end of the range it jumps back to the range's start until the range has played *count* times (or forever at ∞), then plays on to the end.
+- **End action**: at the pattern end, *repeat* (default), go to the *next*, *previous*, *first* or a *random* pattern with clips, go to *pattern 1–8*, or *stop* (silence until RESET or a new pattern). It fires with the **end chance**; otherwise the **alternate action** fires. A pattern queued from the knob, SLT/PAT or a pad wins over the end action.
+- **Step chance** multiplies every clip's own chance; a clip that doesn't fire leaves the previous one playing.
+- **Offsets** to PITCH (semitones, added), LENGTH (multiplied), OFFSET (added), MULT (steps, added) and RATE (octaves, added) apply while the pattern plays.
 
 ## Tail modes
 
@@ -118,11 +131,11 @@ The filter, decay, level, start, length and run controls of 2.13 and earlier are
 | GATE | starts the slice INDEX picks on the rising edge; unpatched: the pattern's steps |
 | INDEX | slice, 1 V/oct from C4 = slice 1, wrapping; unpatched: PAT |
 | CLOCK | tempo, at the clock resolution set in the menu |
-| RESET | restarts the pattern at step 1 |
+| RESET | restarts the pattern at step 1, starting any queued pattern or slot at once |
 | V/OCT | pitch, 1 V/oct, added to PITCH |
 | SLT/PAT | slot (octave) and pattern (semitone) from C4 |
 | LEN CV | adds 1.0 to LENGTH per volt |
-| LOOP CV | slides the tail loop window 20 % per volt |
+| OFS CV | adds 20 % of a pattern cycle to OFFSET per volt |
 
 ## Outputs
 

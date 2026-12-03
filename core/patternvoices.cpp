@@ -30,7 +30,7 @@ VoiceOut PatternVoices::process(double beat, double slotPeriod, const Loop& l, c
 	if (hasPending) {
 		hasPending = false;
 		if (length > 1 && busy[current]) {  // the outgoing clip rings on as a tail
-			voices[current].hold(l, vp, pending.loopShift);
+			voices[current].hold(l, vp, 0.f);
 			tailLeft[current] = (length - 1) * gap;
 			tailOrder[current] = ++tails;
 			const int v = freeVoice();
@@ -40,9 +40,9 @@ VoiceOut PatternVoices::process(double beat, double slotPeriod, const Loop& l, c
 		}
 		length = pending.length;
 		gap = pending.gapSeconds;
-		mainLeft = length < 1 ? length * gap : -1;
+		mainLeft = length < 1 ? std::max(0.0, length * gap - pending.elapsedBeats * slotPeriod) : -1;
 		tailLeft[current] = -1;
-		seq.launch(pending.semitones);
+		seq.launch(pending.semitones, pending.elapsedBeats);
 	}
 
 	const float dt = 1.f / engineRate;

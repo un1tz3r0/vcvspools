@@ -37,6 +37,7 @@ struct Slot {
 	std::atomic<int> pattern{0};               // pattern being played and edited
 	std::atomic<int> queuedPattern{-1};        // starts at the pattern's end (or at once while the slot isn't playing)
 	std::atomic<bool> filled{false};           // holds a loop; the audio thread can't ask the exchange
+	std::atomic<int> starts[spools::kPatterns]{};  // each pattern's startAt | continuePhase << 8, for the audio thread
 	// Sidecar files (DESIGN §14.4): the slice map as last loaded or written, and the pending write (UI thread).
 	std::string sidecarText;                   // under Spools::statusMutex
 	const spools::Loop* sidecarSeen = nullptr;
@@ -80,7 +81,7 @@ struct Spools : Module {
 		UNUSED_FILTER_ENV_AMOUNT_PARAM, UNUSED_FILTER_A_PARAM, UNUSED_FILTER_D_PARAM, UNUSED_FILTER_S_PARAM, UNUSED_FILTER_R_PARAM,
 		UNUSED_AMP_A_PARAM, UNUSED_AMP_D_PARAM, UNUSED_AMP_S_PARAM, UNUSED_AMP_R_PARAM,
 		UNUSED_DECAY_PARAM, UNUSED_DECAY_ATT_PARAM, UNUSED_MODE_PARAM, SLICE_PARAM,
-		RATE_PARAM, MULT_PARAM, PATTERN_PARAM, STEP_LENGTH_PARAM, LOOP_PARAM,
+		RATE_PARAM, MULT_PARAM, PATTERN_PARAM, STEP_LENGTH_PARAM, OFFSET_PARAM,
 		PARAMS_LEN
 	};
 	enum InputId {
@@ -88,7 +89,7 @@ struct Spools : Module {
 		UNUSED_START_INPUT, UNUSED_LENGTH_INPUT, UNUSED_START_TRIM_INPUT, UNUSED_END_TRIM_INPUT, UNUSED_PITCH_INPUT, UNUSED_VOLUME_INPUT,
 		UNUSED_OVERLAP_INPUT, UNUSED_QUANTIZE_INPUT, UNUSED_CUTOFF_INPUT, UNUSED_RES_INPUT, UNUSED_RUN_INPUT, UNUSED_CONT_INPUT, UNUSED_BAR_INPUT,
 		UNUSED_DECAY_INPUT, RESET_INPUT,
-		INDEX_INPUT, SLOT_PATTERN_INPUT, STEP_LENGTH_INPUT, LOOP_INPUT,
+		INDEX_INPUT, SLOT_PATTERN_INPUT, STEP_LENGTH_INPUT, OFFSET_INPUT,
 		INPUTS_LEN
 	};
 	// END keeps the old EOC id so end-of-cycle cables carry over.
@@ -104,7 +105,6 @@ struct Spools : Module {
 	int editSlot = 0;                // slot shown and edited on the display (UI thread)
 	std::atomic<int> playSlot{0};    // slot the audio thread plays
 	std::atomic<int> queuedSlot{-1}; // slot to start at the next launch point
-	std::atomic<int> launchAt{0};    // spools::LaunchAt
 	int lastKnobPattern = -1;        // audio thread
 	void queueSlot(int slot);        // UI: a pad click (DESIGN §15.4)
 	void queuePattern(int pattern);  // UI: a pattern button, for the edited slot
@@ -113,17 +113,19 @@ struct Spools : Module {
 	Slot& edit() { return slots[editSlot]; }
 	spools::TimeBase timebase;
 	// Pattern engine (DESIGN §15.3, audio thread).
-	spools::StepClock stepClock;
+	spools::PatternClock patternClock;
 	spools::PatternVoices patternVoices;
 	double lastBeat = 0, patternBeat = 0;  // TimeBase beat last sample; pattern time (beats x MULT)
 	int internalSlice = 0;                 // slice of the last clip the pattern reached (PAT out)
 	int heldSlice = -1;                    // last slice the main voice played: SLICE and CV A/B hold it
 	float internalDelay = -1;              // seconds until a pattern step triggers, while INDEX is patched
 	bool patternEnded = false;
+	bool stopped = false;                  // an end action stopped the pattern; RESET or a new pattern restarts it
+	double restartBeats = -1;              // >= 0: start the pattern this far in (beats) on the next sample
+	double startElapsed = 0;               // pattern beats into the clip at a mid-clip start
 	dsp::SchmittTrigger gateTrigger;
 	dsp::PulseGenerator trigPulse, endPulse;
 	static constexpr float kIndexSettle = 0.001f;  // lets an INDEX chain answer PAT before the step triggers
-	std::atomic<int> gridSteps{16};        // steps per bar
 	std::atomic<int> playStep{0};          // display feedback
 	std::atomic<float> playFrac{0};        // of the way through playStep
 	spools::Voice voices[kMaxVoices];

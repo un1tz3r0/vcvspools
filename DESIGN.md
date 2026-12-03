@@ -425,7 +425,7 @@ Two columns join the six, so the panel grows to 48 HP (720 × 380 px). The displ
 | PATTERN | 1–8 | SLT/PAT |
 | LENGTH | 0.25–4.0 | LEN CV |
 | PITCH | ±24 st | V/OCT |
-| OFFSET | ±1 pattern cycle, default 0 | OFFSET CV, 1 V = 20 % |
+| OFFSET | ±1 pattern cycle, default 0 | OFS CV, 1 V = 20 % |
 | RATCHET | ±3 rate positions, default 0 | RAT CV, 1 V = 1 position |
 | REPEAT | ±8 hits, default 0 | REP CV, 1 V = 1 hit |
 
@@ -439,7 +439,7 @@ The base tempo is CLOCK when it is patched, or else the internal tempo: the loop
 
 Each pattern carries these options. The defaults reproduce 2.16's behaviour.
 
-- **Grid**: the step size, from 1 bar down to 1/64 (1, 1/2, 1/4, 1/8, 1/12, 1/16, 1/24, 1/32, 1/64), default 1/16. It replaces the global **Transport → Grid**, whose old value becomes the grid of every pattern in old patches.
+- **Grid**: the step size, from 1 bar down to 1/64 (1, 1/2, 1/4, 1/8, 1/12, 1/16, 1/24, 1/32, 1/64), default 1/16. It replaces the global **Transport → Grid**. (Patterns only existed in unreleased builds, so old values are not carried over.)
 - **Steps**: 1–64, as now.
 - **Start at**: when this pattern starts after a switch to it (pattern or slot): *now*, 1/32, 1/16, 1/8, 1/4, 1/2, 1 bar, 2 bars, 4 bars, or *pattern end* (default). The incoming pattern's setting decides. It replaces **Transport → Start a new slot**.
 - **Start from**: *Restart* (default) begins at step 1. *Continue* takes the beat position the outgoing pattern had reached, wrapped to this pattern's length. The clip under that step starts part-way through, at the matching point, so you can cut between loops without them starting over.

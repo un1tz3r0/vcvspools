@@ -49,10 +49,6 @@ std::vector<Setting> moduleSettings(Spools* m) {
 
 	s.push_back(choice<int>("Transport", "Clock", {"1 PPQN", "2 PPQN", "4 PPQN", "8 PPQN", "24 PPQN", "48 PPQN", "96 PPQN"},
 		{1, 2, 4, 8, 24, 48, 96}, [=] { return m->ppqn.load(); }, [=](int v) { m->ppqn = v; }));
-	s.push_back(choice<int>("Transport", "Grid", {"8 steps per bar", "12 steps per bar", "16 steps per bar", "24 steps per bar", "32 steps per bar"},
-		{8, 12, 16, 24, 32}, [=] { return m->gridSteps.load(); }, [=](int v) { m->gridSteps = v; }));
-	s.push_back({"Transport", "Start a new slot", {"At the pattern end", "On the next bar", "On the next beat", "Immediately"},
-		[=] { return size_t(m->launchAt.load()); }, [=](size_t i) { m->launchAt = int(i); }});
 	std::vector<std::string> bars = {"From loop"};
 	std::vector<float> beats = {0};
 	for (int b : {2, 3, 4, 5, 6, 7, 8, 12, 16}) { bars.push_back(string::f("%d beats", b)); beats.push_back(float(b)); }

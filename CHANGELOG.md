@@ -2,6 +2,11 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.17.3
+
+- **Patterns play their options** (DESIGN §16.3): each pattern's own grid; **Start at** (now, 1/32 … 4 bars, or the pattern end) decides when a pattern or slot switched to it begins, replacing **Transport → Grid** and **Start a new slot**; **Continue** carries the beat position over from the outgoing pattern and starts mid-clip at the slice under it; the step loop range plays its count before going on; end actions (repeat, next, previous, first, random, pattern 1–8, stop) fire with their chance, else the alternate action; clip chance times step chance gates each clip; and the PITCH, LENGTH, OFFSET, MULT and RATE offsets apply.
+- **OFFSET** replaces LOOP on the same knob and jack (cables carry over): it shifts the pattern's read position by up to one cycle either way. Tails loop between each slice's own loop points.
+
 ## 2.17.2
 
 - Patterns carry their options (DESIGN §16.3): grid, start point and mode, loop range and count, end and alternate actions with their chance, step chance, and offsets to PITCH, LENGTH, OFFSET, MULT and RATE. Clips carry a chance, a ratchet rate and a repeat count (§16.4). Nothing plays them yet; that arrives in 2.17.3–2.17.4.

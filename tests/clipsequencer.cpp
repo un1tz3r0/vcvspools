@@ -62,3 +62,15 @@ TEST_CASE("muted slices still start, silently") {
 	CHECK(e.gain == 1);
 	CHECK_FALSE(e.phraseStart);
 }
+
+TEST_CASE("a late launch starts the slice under that point, and the next one on time") {
+	auto l = fourBeats();
+	ClipSequencer c;
+	c.launch(0, 2.5);  // halfway through slice 3
+	auto e = c.process(10, *l);
+	CHECK(e.slice == 2);
+	CHECK(c.process(10.49, *l).slice < 0);
+	CHECK(c.process(10.5, *l).slice == 3);
+	c.launch(1, 6.5);  // wraps: 2.5 beats on from slice 2 is slice 4
+	CHECK(c.process(20, *l).slice == 3);
+}

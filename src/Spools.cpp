@@ -26,7 +26,7 @@ Spools::Spools() {
 	configSwitch(MULT_PARAM, 0.f, float(kMultSteps - 1), 3.f, "Multiplier", {"×1/8", "×1/4", "×1/2", "×1", "×2", "×4", "×8"});
 	configSwitch(PATTERN_PARAM, 0.f, float(kPatterns - 1), 0.f, "Pattern", {"1", "2", "3", "4", "5", "6", "7", "8"});
 	configParam(STEP_LENGTH_PARAM, Pattern::kMinLength, Pattern::kMaxLength, 1.f, "Step length", "×");
-	configParam(LOOP_PARAM, -1.f, 1.f, 0.f, "Loop window offset", "%", 0.f, 100.f);
+	configParam(OFFSET_PARAM, -1.f, 1.f, 0.f, "Offset", "% of the pattern", 0.f, 100.f);
 	for (int id = 0; id < PARAMS_LEN; id++)
 		if (!paramQuantities[id] || paramQuantities[id]->name.empty()) {
 			configParam(id, 0.f, 1.f, 0.f, "Unused");
@@ -40,7 +40,7 @@ Spools::Spools() {
 	configInput(INDEX_INPUT, "Slice index (1 V/oct, C4 = slice 1); unpatched: PAT");
 	configInput(SLOT_PATTERN_INPUT, "Slot (octaves) and pattern (semitones), 1 V/oct from C4");
 	configInput(STEP_LENGTH_INPUT, "Step length CV (1 V = 1.0)");
-	configInput(LOOP_INPUT, "Loop window CV (1 V = 20%)");
+	configInput(OFFSET_INPUT, "Offset CV (1 V = 20%)");
 	for (int id = 0; id < INPUTS_LEN; id++)
 		if (!inputInfos[id]) configInput(id, "Unused");
 	configOutput(LEFT_OUTPUT, "Left");
@@ -77,6 +77,8 @@ void Spools::fromJson(json_t* root) {
 void Spools::publish(std::shared_ptr<const Loop> l, int slot) {
 	Slot& s = slots[slot < 0 ? editSlot : slot];
 	s.filled = bool(l);
+	if (l)
+		for (int i = 0; i < kPatterns; i++) s.starts[i] = l->patterns[size_t(i)].opt.startAt | int(l->patterns[size_t(i)].opt.continuePhase) << 8;
 	s.exchange.publish(std::move(l));
 	s.generation++;
 }
@@ -447,8 +449,6 @@ void Spools::onReset(const ResetEvent& e) {
 	tailMode = 0;
 	accent = 0;
 	waveColour = 0;
-	gridSteps = 16;
-	launchAt = 0;
 	slicing = {};
 	cropUnit = CropSpec::Seconds;
 	selection.clear();
@@ -464,16 +464,21 @@ void Spools::process(const ProcessArgs& args) {
 	const Loop* l = ps.filled ? acquired : nullptr;  // a cleared slot plays silence
 	patternEnded = false;
 
+	static const Pattern kEmpty;  // an empty slot keeps the clock running on a plain 16-step bar
+	auto patternOf = [&](int i) -> const Pattern& { return l ? l->patterns[size_t(clamp(i, 0, kPatterns - 1))] : kEmpty; };
+	const Pattern* pat = &patternOf(ps.pattern);
+
 	const bool clockConnected = inputs[CLOCK_INPUT].isConnected();
 	const bool edge = clockTrigger.process(inputs[CLOCK_INPUT].getVoltage(), 0.1f, 1.f);
 	timebase.setPpqn(ppqn);
 	timebase.setFallbackBpm(internalBpm);
 	timebase.process(clockConnected, edge, args.sampleTime);
-	const double mult = multFactor(int(params[MULT_PARAM].getValue())) * rateFactor(params[RATE_PARAM].getValue());
+	const double mult = multFactor(int(params[MULT_PARAM].getValue()) + pat->opt.mult) * rateFactor(params[RATE_PARAM].getValue() + pat->opt.rate);
 	currentBpm = float(timebase.bpm() * mult);
-	const double beat = timebase.phase(), dBeat = beat - lastBeat;
+	const double beat = timebase.phase(), dBeat = beat - lastBeat, prevPatternBeat = patternBeat;
 	lastBeat = beat;
-	if (dBeat > 0 && dBeat < 1) patternBeat += dBeat * mult;
+	const double pBeat = dBeat > 0 && dBeat < 1 ? dBeat * mult : 0;
+	patternBeat += pBeat;
 	const bool reset = resetTrigger.process(inputs[RESET_INPUT].getVoltage(), 0.1f, 1.f);
 	activeChannels = PatternVoices::kVoices;
 	for (int id = 0; id < OUTPUTS_LEN; id++) outputs[id].setChannels(1);
@@ -495,31 +500,70 @@ void Spools::process(const ProcessArgs& args) {
 		lastKnobPattern = knobPattern;
 	}
 
-	// Pattern steps (DESIGN §15.3). An empty slot keeps the clock running on a plain 16-step bar.
-	static const Pattern kEmpty;
+	// Pattern steps (DESIGN §15.3, §16.3).
 	const double beatsPerBar = l ? 4.0 * l->meterNum / std::max(1, l->meterDen) : 4.0;
-	StepClock::Settings ss;
-	ss.stepsPerBar = gridSteps;
-	ss.beatsPerBar = beatsPerBar;
-	ss.mult = mult;
-	ss.patternSteps = l ? l->patterns[size_t(clamp(ps.pattern.load(), 0, kPatterns - 1))].steps : kEmpty.steps;
-	const StepClock::Out st = stepClock.process(beat, reset, ss);
+	const float offset = clamp(params[OFFSET_PARAM].getValue() + inputs[OFFSET_INPUT].getVoltage() * 0.2f + pat->opt.offset, -1.f, 1.f);
+	if (reset) {
+		stopped = false;
+		restartBeats = 0;
+		patternBeat = 0;
+	}
+	auto restart = [&] {  // begins the current pattern at restartBeats, wrapped to its length
+		const double sb = stepBeats(*pat, beatsPerBar);
+		patternClock.start(std::fmod(restartBeats, std::max(1, pat->steps) * sb) / sb);
+		restartBeats = -1;
+	};
+	if (restartBeats >= 0) restart();
+	PatternClock::Out st = patternClock.process(pBeat, *pat, beatsPerBar, offset);
+	// Where a pattern taking over now begins: the old pattern's position with Continue, else its start.
+	auto carried = [&](bool cont) { return cont ? patternClock.position() * st.stepBeats : 0.0; };
+	if (st.end) { endPulse.trigger(1e-3f); patternEnded = true; }
+
+	const int q = queuedSlot;
+	bool slotSwitch = false;
+	if (q >= 0 && q != playSlot) {
+		Slot& ns = slots[q];
+		const int incoming = ns.queuedPattern >= 0 ? ns.queuedPattern.load() : ns.pattern.load();
+		const int opts = ns.starts[clamp(incoming, 0, kPatterns - 1)];
+		if (reset || startDue(opts & 0xff, prevPatternBeat, patternBeat, beatsPerBar, st.end)) {
+			ns.pattern = incoming;
+			ns.queuedPattern = -1;
+			playSlot = q;
+			queuedSlot = -1;
+			stopped = false;
+			restartBeats = reset ? 0 : carried(opts >> 8);  // the new slot's loop arrives on the next sample
+			l = nullptr;
+			slotSwitch = true;
+		}
+	}
+	if (!slotSwitch && ps.queuedPattern >= 0) {
+		const Pattern& next = patternOf(ps.queuedPattern);
+		if (reset || !l || startDue(next.opt.startAt, prevPatternBeat, patternBeat, beatsPerBar, st.end)) {
+			restartBeats = reset ? 0 : carried(next.opt.continuePhase);
+			ps.pattern = ps.queuedPattern.load();
+			ps.queuedPattern = -1;
+			stopped = false;
+		}
+	}
+	else if (st.end && l && !stopped) {  // end actions (DESIGN §16.3)
+		const int action = random::uniform() < pat->opt.endChance ? pat->opt.endAction : pat->opt.altAction;
+		const int target = endTarget(l->patterns, ps.pattern, action, random::uniform());
+		if (target < 0) {
+			stopped = true;
+			patternVoices.reset();
+		}
+		else if (target != ps.pattern) {
+			restartBeats = carried(patternOf(target).opt.continuePhase);
+			ps.pattern = target;
+		}
+	}
+	if (l && restartBeats >= 0) {  // a pattern switch inside the slot starts on this very sample
+		pat = &patternOf(ps.pattern);
+		restart();
+		st = patternClock.process(0, *pat, beatsPerBar, offset);
+	}
 	playStep = st.step;
 	playFrac = float(st.frac);
-	if (st.end) { endPulse.trigger(1e-3f); patternEnded = true; }
-	if ((st.end || reset) && ps.queuedPattern >= 0) {
-		ps.pattern = ps.queuedPattern.load();
-		ps.queuedPattern = -1;
-	}
-	const int q = queuedSlot;
-	if (q >= 0 && q != playSlot && (reset || launchDue(LaunchAt(launchAt.load()), st, gridSteps, beatsPerBar))) {
-		Slot& ns = slots[q];
-		if (ns.queuedPattern >= 0) { ns.pattern = ns.queuedPattern.load(); ns.queuedPattern = -1; }
-		playSlot = q;
-		queuedSlot = -1;
-		stepClock.restart();  // the new slot starts its pattern on the next sample
-		l = nullptr;
-	}
 	if (!l) {
 		for (int id = 0; id < OUTPUTS_LEN; id++) outputs[id].setVoltage(0.f);
 		outputs[END_OUTPUT].setVoltage(endPulse.process(args.sampleTime) ? 10.f : 0.f);
@@ -529,16 +573,24 @@ void Spools::process(const ProcessArgs& args) {
 		for (int v = 0; v < PatternVoices::kVoices; v++) { playheads[v] = -1.f; playingSlice[v] = -1; }
 		return;
 	}
-	const Pattern& pat = l->patterns[size_t(clamp(ps.pattern.load(), 0, kPatterns - 1))];
+	const PatternOptions& po = pat->opt;
 	bool stepTrig = false;
-	if (st.edge)
-		for (auto& c : pat.clips)
-			if (c.step == st.step) { internalSlice = c.slice; stepTrig = true; }
+	if (st.edge && !stopped) {  // a clip on this step fires by its chance; a fresh start also picks up the clip under it
+		const Clip& c = pat->clipAt(st.step);
+		if (c.step == st.step ? random::uniform() < c.chance * po.stepChance : st.start) {
+			internalSlice = c.slice;
+			startElapsed = st.start ? (st.step - c.step + st.frac) * st.stepBeats : 0;
+			stepTrig = true;
+		}
+	}
 
 	// GATE and INDEX, normalled to the pattern's own trigger and PAT.
 	const bool indexPatched = inputs[INDEX_INPUT].isConnected();
 	bool launch = false;
-	if (inputs[GATE_INPUT].isConnected()) launch = gateTrigger.process(inputs[GATE_INPUT].getVoltage(), 0.1f, 1.f);
+	if (inputs[GATE_INPUT].isConnected()) {
+		launch = gateTrigger.process(inputs[GATE_INPUT].getVoltage(), 0.1f, 1.f);
+		if (launch) startElapsed = 0;
+	}
 	else {
 		if (stepTrig) {
 			if (indexPatched) internalDelay = kIndexSettle;
@@ -547,15 +599,16 @@ void Spools::process(const ProcessArgs& args) {
 		if (internalDelay >= 0.f && (internalDelay -= args.sampleTime) < 0.f) launch = true;
 	}
 	if (launch) {  // the clip sounding at this step sets the length and the time to the next one
-		const Clip& c = pat.clipAt(st.step);
+		const Clip& c = pat->clipAt(st.step);
 		size_t ci = 0;
-		while (ci + 1 < pat.clips.size() && pat.clips[ci].step != c.step) ci++;
+		while (ci + 1 < pat->clips.size() && pat->clips[ci].step != c.step) ci++;
 		PatternVoices::Launch pl;
 		pl.semitones = indexPatched ? voltsToSemitones(inputs[INDEX_INPUT].getVoltage()) : internalSlice;
-		pl.gapSeconds = pat.gapAfter(ci) * st.stepBeats * timebase.beatPeriod();
-		pl.length = clamp(c.length * (params[STEP_LENGTH_PARAM].getValue() + inputs[STEP_LENGTH_INPUT].getVoltage()),
+		pl.gapSeconds = pat->gapAfter(ci) * st.stepBeats * timebase.beatPeriod() / mult;
+		pl.length = clamp(c.length * po.length * (params[STEP_LENGTH_PARAM].getValue() + inputs[STEP_LENGTH_INPUT].getVoltage()),
 			Pattern::kMinLength, Pattern::kMaxLength);
-		pl.loopShift = clamp(params[LOOP_PARAM].getValue() + inputs[LOOP_INPUT].getVoltage() * 0.2f, -1.f, 1.f);
+		pl.elapsedBeats = startElapsed;
+		startElapsed = 0;
 		patternVoices.launch(pl);
 	}
 
@@ -570,7 +623,7 @@ void Spools::process(const ProcessArgs& args) {
 		g.stretchTail = stretchTail;
 	}
 	VoiceParams vp = globalParams;
-	vp.pitch = knob(PITCH_PARAM) + inputs[VOCT_INPUT].getVoltage() * 12.f;
+	vp.pitch = knob(PITCH_PARAM) + inputs[VOCT_INPUT].getVoltage() * 12.f + po.pitch;
 	vp.gain = 0.f;
 	vp.decay = 1.f;
 
@@ -716,8 +769,6 @@ json_t* Spools::dataToJson() {
 	if (!browseRoot.empty()) json_object_set_new(root, "browseRoot", json_string(browseRoot.c_str()));
 	json_object_set_new(root, "waveColour", json_integer(waveColour));
 	json_object_set_new(root, "sliceTab", json_integer(sliceTab));
-	json_object_set_new(root, "gridSteps", json_integer(gridSteps));
-	json_object_set_new(root, "launchAt", json_integer(launchAt));
 	json_object_set_new(root, "displayPage", json_integer(displayPage));
 	json_object_set_new(root, "viewStart", json_real(viewStart));
 	json_object_set_new(root, "viewSpan", json_real(viewSpan));
@@ -879,8 +930,6 @@ void Spools::dataFromJson(json_t* root) {
 	if (json_t* x = json_object_get(root, "folderEnd")) folderEnd = clamp(int(json_integer_value(x)), 0, int(FolderEnd::Walk));
 	if (json_t* x = json_object_get(root, "browseRoot")) browseRoot = json_string_value(x) ? json_string_value(x) : "";
 	if (json_t* x = json_object_get(root, "accent")) accent = clamp(int(json_integer_value(x)), 0, kAccents - 1);
-	if (json_t* x = json_object_get(root, "launchAt")) launchAt = clamp(int(json_integer_value(x)), 0, int(LaunchAt::Now));
-	if (json_t* x = json_object_get(root, "gridSteps")) gridSteps = clamp(int(json_integer_value(x)), 1, 64);
 	if (json_t* js = json_object_get(root, "slicing")) {
 		slicing.mode = SliceMode(clamp(int(json_integer_value(json_object_get(js, "mode"))), 0, 2));
 		if (json_t* x = json_object_get(js, "gridBeats")) slicing.gridBeats = std::min(std::max(json_number_value(x), 1.0 / 64), 4.0);
