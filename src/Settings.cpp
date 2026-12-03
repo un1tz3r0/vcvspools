@@ -1,4 +1,5 @@
 #include "Settings.hpp"
+#include "core/color.hpp"
 
 namespace {
 
