@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.19.4
+
+- **Queued SLOT and PAT buttons flash** (DESIGN §17.3) at 2 Hz until their start point, then stay lit; the one still playing keeps its second-accent outline until then.
+
 ## 2.19.3
 
 - **Patterns follow the loop** (DESIGN §17.2): re-slicing a loop (auto, grid or Re-slice now) replaces its patterns with empty ones, and an empty pattern is as long as the loop in 1/16 steps. Right-click → **Browsing → Patterns in sidecar files** turns pattern saving and loading in sidecars off.

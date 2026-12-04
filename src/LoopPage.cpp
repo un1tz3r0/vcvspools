@@ -632,37 +632,34 @@ struct LoopPage : Page {
 		button(ctx, modeRect(1), "PLAY", playView(ctx));
 		for (int i = 0; i < kSliceTabs; i++) button(ctx, tabRect(i), tabSpec(SliceTab(i)).name, int(t) == i && !optsView(ctx));
 		button(ctx, tabRect(kSliceTabs), "OPTS", optsView(ctx));
-		// Slot buttons, like the pattern buttons below: the shown slot is filled, filled slots are outlined, and
-		// while another is queued the one still playing is outlined in the second accent.
 		const math::Rect s0 = slotRect(ctx, 0);
 		ctx.text(s0.pos.x - 6, s0.pos.y + 13, NVG_ALIGN_RIGHT | NVG_ALIGN_BASELINE, 12, kDim, "SLOT");
-		for (int i = 0; i < Spools::kSlots; i++) {
-			const math::Rect r = slotRect(ctx, i);
-			const bool shownSlot = i == m->editSlot, playingSlot = i == m->playSlot;
-			button(ctx, r, string::f("%d", i + 1), shownSlot);
-			if (shownSlot || (!m->slots[i].filled && !playingSlot)) continue;
-			nvgBeginPath(ctx.vg);
-			nvgRoundedRect(ctx.vg, r.pos.x + 0.5f, r.pos.y + 0.5f, r.size.x - 1, r.size.y - 1, 2);
-			nvgStrokeColor(ctx.vg, playingSlot ? kAlt : kOn);
-			nvgStrokeWidth(ctx.vg, 1);
-			nvgStroke(ctx.vg);
-		}
-		// Pattern buttons: the shown pattern is filled, patterns with content are outlined, and while another is
-		// queued the one still playing is outlined in the second accent.
+		const bool slotQueued = m->queuedSlot >= 0;
+		for (int i = 0; i < Spools::kSlots; i++)
+			selector(ctx, slotRect(ctx, i), i, i == m->editSlot, i == m->queuedSlot, i == m->playSlot, m->slots[i].filled);
 		const math::Rect r0 = patRect(ctx, 0);
 		ctx.text(r0.pos.x - 6, kTabY + 13, NVG_ALIGN_RIGHT | NVG_ALIGN_BASELINE, 12, kDim, "PAT");
-		const int cur = m->shownPattern(), playing = m->edit().pattern;
+		const int cur = m->shownPattern(), playing = m->edit().pattern, queued = m->edit().queuedPattern;
+		const bool slotStarting = slotQueued && m->editSlot == m->queuedSlot;
 		for (int i = 0; i < kPatterns; i++) {
-			const math::Rect r = patRect(ctx, i);
-			button(ctx, r, string::f("%d", i + 1), i == cur);
 			const bool content = ctx.loop && !ctx.loop->patterns[size_t(i)].isDefault();
-			if (i == cur || (!content && i != playing)) continue;
-			nvgBeginPath(ctx.vg);
-			nvgRoundedRect(ctx.vg, r.pos.x + 0.5f, r.pos.y + 0.5f, r.size.x - 1, r.size.y - 1, 2);
-			nvgStrokeColor(ctx.vg, i == playing ? kAlt : kOn);
-			nvgStrokeWidth(ctx.vg, 1);
-			nvgStroke(ctx.vg);
+			selector(ctx, patRect(ctx, i), i, i == cur, i == queued || (slotStarting && i == cur), i == playing && !slotStarting, content);
 		}
+	}
+
+	// A SLOT or PAT button: the shown one is filled, one with content is outlined, and the one still playing while
+	// another is queued is outlined in the second accent. A queued one flashes between filled and that playing look
+	// at 2 Hz until it starts (DESIGN §17.3).
+	static void selector(const DisplayContext& ctx, const math::Rect& r, int i, bool shown, bool queued, bool playing, bool content) {
+		const bool dark = queued && std::fmod(system::getTime(), 0.5) >= 0.25;
+		button(ctx, r, string::f("%d", i + 1), shown && !dark);
+		if (shown && !dark) return;
+		if (!(dark || playing || content)) return;
+		nvgBeginPath(ctx.vg);
+		nvgRoundedRect(ctx.vg, r.pos.x + 0.5f, r.pos.y + 0.5f, r.size.x - 1, r.size.y - 1, 2);
+		nvgStrokeColor(ctx.vg, dark || playing ? kAlt : kOn);
+		nvgStrokeWidth(ctx.vg, 1);
+		nvgStroke(ctx.vg);
 	}
 
 	// One waveform column over frames [f0, f1), coloured as the LOOP lane colours it.
