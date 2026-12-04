@@ -2,6 +2,36 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.19.7
+
+- Manual, README and previews brought up to date for DESIGN §17: SLOT buttons, the PLAY grid with START, the selected clip's loop region and the shorter OPTS tab.
+
+## 2.19.6
+
+- **PLAY grid** (DESIGN §17.5): PLAY mode shows all 64 slot × pattern cells with previews of what each plays, the playing cell with its playhead and queued cells flashing. Clicking a cell queues it; clicking an empty slot's name loads a file. The slot pads are gone.
+- **START** in PLAY mode's tab row sets the global start quantize: NOW, 1/16, 1/4, BAR, 2 BARS, 4 BARS or END.
+
+## 2.19.5
+
+- **Selected clip** (DESIGN §17.4): clicking a clip outlines it in white, and the LOOP lane outlines and tints the region of the loop it plays, labelled STEP a-b.
+
+## 2.19.4
+
+- **Queued SLOT and PAT buttons flash** (DESIGN §17.3) at 2 Hz until their start point, then stay lit; the one still playing keeps its second-accent outline until then.
+
+## 2.19.3
+
+- **Patterns follow the loop** (DESIGN §17.2): re-slicing a loop (auto, grid or Re-slice now) replaces its patterns with empty ones, and an empty pattern is as long as the loop in 1/16 steps. Right-click → **Browsing → Patterns in sidecar files** turns pattern saving and loading in sidecars off.
+
+## 2.19.2
+
+- **SLOT 1–8 buttons** (DESIGN §17.1) in the display's header, above PAT 1–8: a click shows the slot and queues it. The display now always shows the slot playing or queued, following SLT/PAT too; there is no separate edited slot.
+
+## 2.19.1
+
+- **Simpler pattern options** (DESIGN §17.6): patterns loop forever. End actions (END, END CHANCE, ALT) and step loops (LOOP FROM, LOOP TO, LOOPS) are gone, and saved ones are ignored.
+- **START AT** has a new default, *global*, which follows the new right-click → **Transport → Start new patterns** (at the pattern end by default). Saved START AT choices keep their meaning.
+
 ## 2.18.1
 
 - Manual, README and DESIGN brought up to date for the slice-pattern sequencer, with new 48 HP previews (EDIT, PLAY and OPTS, dark and light).

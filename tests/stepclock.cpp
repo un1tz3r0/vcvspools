@@ -59,23 +59,6 @@ TEST_CASE("start() begins at a step, and a shorter pattern wraps at once") {
 	CHECK(o.step == 2);
 }
 
-TEST_CASE("the step loop range plays `loops` times before going on") {
-	PatternClock c;
-	Pattern p;
-	p.setSteps(8);
-	p.opt.loopFrom = 2;
-	p.opt.loopTo = 3;
-	p.opt.loops = 3;
-	auto r = run(c, p, 2.5, 5000);  // ten steps of 1/16
-	CHECK(r.steps == std::vector<int>{0, 1, 2, 3, 2, 3, 2, 3, 4, 5});
-	r = run(c, p, 1.0, 2000);
-	CHECK(r.steps == std::vector<int>{6, 7, 0, 1});
-	CHECK(r.ends == 1);
-	p.opt.loops = 0;  // forever
-	r = run(c, p, 2.0, 4000);
-	CHECK(r.steps == std::vector<int>{2, 3, 2, 3, 2, 3, 2, 3});
-}
-
 TEST_CASE("OFFSET shifts the read position by up to a cycle") {
 	PatternClock c;
 	Pattern p;
@@ -86,12 +69,12 @@ TEST_CASE("OFFSET shifts the read position by up to a cycle") {
 }
 
 TEST_CASE("start points: now, on a grid, or at the pattern end") {
-	CHECK(startDue(0, 1.2, 1.21, 4, false));
+	CHECK(startDue(kStartNow, 1.2, 1.21, 4, false));
 	CHECK(startDue(kStartPatternEnd, 1.2, 1.21, 4, true));
 	CHECK_FALSE(startDue(kStartPatternEnd, 1.2, 1.21, 4, false));
-	CHECK(startDue(4, 0.99, 1.01, 4, false));        // 1/4 bar = 1 beat
-	CHECK_FALSE(startDue(4, 1.01, 1.5, 4, false));
-	CHECK(startDue(6, 3.99, 4.01, 4, false));        // 1 bar
-	CHECK_FALSE(startDue(6, 1.99, 2.01, 4, false));
-	CHECK(startDue(1, 0.124, 0.126, 4, false));      // 1/32 bar = 1/8 beat
+	CHECK(startDue(5, 0.99, 1.01, 4, false));        // 1/4 bar = 1 beat
+	CHECK_FALSE(startDue(5, 1.01, 1.5, 4, false));
+	CHECK(startDue(7, 3.99, 4.01, 4, false));        // 1 bar
+	CHECK_FALSE(startDue(7, 1.99, 2.01, 4, false));
+	CHECK(startDue(2, 0.124, 0.126, 4, false));      // 1/32 bar = 1/8 beat
 }

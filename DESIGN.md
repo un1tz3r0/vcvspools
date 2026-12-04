@@ -480,7 +480,7 @@ Pattern options and the clips' chance, rate and repeat are stored in the patch a
 
 ## 17. Simpler slots, patterns and play view (2.19 onward)
 
-Status: draft for sign-off, 2026-12-04. Where this section and §15–§16 disagree, this section wins.
+Status: signed off 2026-12-04 (PR #11). Where this section and §15–§16 disagree, this section wins.
 
 ![Edit mode: SLOT buttons, a queued slot and pattern lit, the selected clip's loop region](docs/images/s17-dark-edit.png)
 ![PLAY mode: the 64-cell grid and the global START](docs/images/s17-dark-play.png)

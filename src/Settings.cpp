@@ -47,6 +47,9 @@ std::vector<Setting> moduleSettings(Spools* m) {
 	s.push_back(choice<float>("Slicing", "Grid snap", pct, frac,
 		[=] { return m->slicing.snap; }, [=](float v) { m->slicing.snap = v; reslice(); }));
 
+	s.push_back(choice<int>("Transport", "Start new patterns", {"Now", "1/32 bar", "1/16 bar", "1/8 bar", "1/4 bar", "1/2 bar", "Next bar",
+		"Next 2 bars", "Next 4 bars", "At the pattern end"}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
+		[=] { return m->startAt.load(); }, [=](int v) { m->startAt = v; }));
 	s.push_back(choice<int>("Transport", "Clock", {"1 PPQN", "2 PPQN", "4 PPQN", "8 PPQN", "24 PPQN", "48 PPQN", "96 PPQN"},
 		{1, 2, 4, 8, 24, 48, 96}, [=] { return m->ppqn.load(); }, [=](int v) { m->ppqn = v; }));
 	std::vector<std::string> bars = {"From loop"};
@@ -65,6 +68,8 @@ std::vector<Setting> moduleSettings(Spools* m) {
 
 	s.push_back({"Engine", "Quality", {"Best", "Eco"}, [=] { return size_t(m->eco.load()); }, [=](size_t i) { m->eco = i == 1; }});
 	s.push_back({"Engine", "Embed audio", {"Off", "On"}, [=] { return size_t(m->embedAudio.load()); }, [=](size_t i) { m->embedAudio = i == 1; }});
+	s.push_back({"Browsing", "Patterns in sidecar files", {"Off", "On"}, [=] { return size_t(m->sidecarPatterns.load()); },
+		[=](size_t i) { m->sidecarPatterns = i == 1; }});
 	s.push_back({"Engine", "Write sidecar files", {"Off", "On"}, [=] { return size_t(m->writeSidecars.load()); }, [=](size_t i) { m->writeSidecars = i == 1; }});
 	return s;
 }

@@ -1,4 +1,5 @@
 #include <cmath>
+#include <cstring>
 #include "Layout.hpp"
 #include "Display.hpp"
 #include "core/color.hpp"
@@ -46,16 +47,36 @@ math::Rect modeRect(int i) { return math::Rect(Vec(kPad + 42 * float(i), kTabY),
 bool playView(const DisplayContext& ctx) { return ctx.module && ctx.module->displayPage == 1; }
 bool optsView(const DisplayContext& ctx) { return ctx.module && !playView(ctx) && ctx.module->sliceTab == kSliceTabs; }
 
-// Slot pads in PLAY mode: two rows of four below the strip.
-math::Rect padRect(const DisplayContext& ctx, int i) {
-	const float top = kRulerT, h = ctx.area.size.y - 6 - top, w = ctx.area.size.x - kPad - kLaneX;
-	const float pw = (w - 12) / 4, ph = (h - 4) / 2;
-	return math::Rect(Vec(kLaneX + float(i % 4) * (pw + 4), top + float(i / 4) * (ph + 4)), Vec(pw, ph));
+// PLAY grid (DESIGN §17.5): a row per slot, a column per pattern, under a row of PAT n labels.
+constexpr float kGridT = kTabY + kTabH + 4, kGridHead = 13, kGridNameW = 112;
+math::Rect cellRect(const DisplayContext& ctx, int slot, int pattern) {
+	const float x0 = kPad + kGridNameW, w = (ctx.area.size.x - kPad - x0) / kPatterns;
+	const float top = kGridT + kGridHead, h = (ctx.area.size.y - 4 - top) / Spools::kSlots;
+	return math::Rect(Vec(x0 + w * float(pattern) + 1, top + h * float(slot) + 1), Vec(w - 2, h - 2));
+}
+math::Rect nameRect(const DisplayContext& ctx, int slot) {
+	const math::Rect c = cellRect(ctx, slot, 0);
+	return math::Rect(Vec(kPad, c.pos.y), Vec(kGridNameW - 4, c.size.y));
+}
+
+// The global START quantize in PLAY mode's tab row, in place of the slice tabs (DESIGN §17.5).
+constexpr int kStartButtons = 7;
+constexpr int kStartIndex[kStartButtons] = {kStartNow, 3, 5, 7, 8, 9, kStartPatternEnd};
+const char* const kStartLabels[kStartButtons] = {"NOW", "1/16", "1/4", "BAR", "2 BARS", "4 BARS", "END"};
+constexpr float kStartsX = kTabsX + 42;  // after the START label
+math::Rect startRect(int i) {
+	float x = kStartsX;
+	auto width = [](int k) { return 12 + 6.5f * float(std::strlen(kStartLabels[k])); };
+	for (int k = 0; k < i; k++) x += width(k) + 4;
+	return math::Rect(Vec(x, kTabY), Vec(width(i), kTabH));
 }
 
 math::Rect patRect(const DisplayContext& ctx, int i) {
 	return math::Rect(Vec(ctx.area.size.x - kPad - kPatStep * kPatterns + 3 + kPatStep * float(i), kTabY), Vec(kPatBtn, kTabH));
 }
+// SLOT 1–8 in the header, right above the pattern buttons (DESIGN §17.1).
+math::Rect slotRect(const DisplayContext& ctx, int i) { return math::Rect(Vec(patRect(ctx, i).pos.x, 3), Vec(kPatBtn, kTabH)); }
+constexpr float kSlotLabelW = 36;  // "SLOT" left of the slot buttons
 
 // The PATTERN lane's step grid: whole bars, enough for the pattern (DESIGN §15.2).
 struct Steps {
@@ -94,6 +115,7 @@ struct LoopPage : Page {
 	Vec pressPos;
 	bool ghost = false, ghostDelete = false;
 	int ghostStep = 0, ghostSlice = 0;
+	int selSlot = -1, selPattern = -1, selStep = -1;  // the selected clip (DESIGN §17.4)
 	float nameRight = 0;  // right edge of the file name and its dropdown arrow, as last drawn
 	math::Rect loadButton;  // as last drawn; empty when there was no room
 	std::unique_ptr<Page> opts = makeOptsPage();
@@ -161,7 +183,7 @@ struct LoopPage : Page {
 			}
 	}
 
-	static math::Rect cropButton(const DisplayContext& ctx) { return math::Rect(Vec(ctx.area.size.x - kPad - 40, 4), Vec(40, 16)); }
+	static math::Rect cropButton(const DisplayContext& ctx) { return math::Rect(Vec(slotRect(ctx, 0).pos.x - kSlotLabelW - 48, 4), Vec(40, 16)); }
 
 	Range shownCrop(const Loop& l) const { return previewing ? cropPreview : l.crop; }
 
@@ -275,6 +297,53 @@ struct LoopPage : Page {
 
 	static Pattern shown(Spools* m, const Loop& l) { return l.patterns[size_t(m->shownPattern())]; }
 
+	static double framesPerStep(const Loop& l, const Pattern& p) {
+		const double stepBeats = double(l.meterNum * 4 / std::max(1, l.meterDen)) / gridStepsPerBar(p.opt.grid);
+		return stepBeats * 60.0 / l.bpm * l.audio->sampleRate;
+	}
+
+	void selectClip(Spools* m, int step) {
+		selSlot = m->editSlot;
+		selPattern = m->shownPattern();
+		selStep = step;
+	}
+	// The index of the selected clip in the shown pattern, or -1 when it is gone or another pattern is shown.
+	int selectedClip(Spools* m, const Pattern& p) const {
+		if (selStep < 0 || selSlot != m->editSlot || selPattern != m->shownPattern()) return -1;
+		for (size_t k = 0; k < p.clips.size(); k++)
+			if (p.clips[k].step == selStep) return int(k);
+		return -1;
+	}
+
+	// PLAY mode below the header: the mode switch, START, PAT, and the grid. A cell queues its slot and pattern; an
+	// empty slot's name loads a file into it, a filled one's queues the slot.
+	bool playPress(const DisplayContext& ctx, Vec pos) {
+		Spools* m = ctx.module;
+		for (int i = 0; i < 2; i++)
+			if (modeRect(i).contains(pos)) m->displayPage = i;
+		for (int i = 0; i < kStartButtons; i++)
+			if (startRect(i).contains(pos)) m->startAt = kStartIndex[i];
+		for (int i = 0; i < kPatterns; i++)
+			if (patRect(ctx, i).contains(pos)) m->queuePattern(i);
+		for (int i = 0; i < Spools::kSlots; i++) {
+			const Slot& s = m->slots[i];
+			if (nameRect(ctx, i).contains(pos)) {
+				if (s.filled) m->queueSlot(i);
+				else if (!s.loading) {
+					m->editSlot = i;
+					chooseFile(m);
+				}
+			}
+			for (int j = 0; j < kPatterns; j++)
+				if (s.filled && cellRect(ctx, i, j).contains(pos)) {
+					m->queueSlot(i);
+					m->queuePattern(j);
+					m->selected().clear();
+				}
+		}
+		return true;
+	}
+
 	// The clip whose span covers `step`, as its index, or -1 before the first.
 	static int clipIndexAt(const Pattern& p, int step) {
 		int k = -1;
@@ -284,13 +353,19 @@ struct LoopPage : Page {
 
 	bool onButton(const DisplayContext& ctx, Vec pos, const widget::Widget::ButtonEvent& e) override {
 		Spools* m = ctx.module;
+		if (m && e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT)
+			for (int i = 0; i < Spools::kSlots; i++)
+				if (slotRect(ctx, i).contains(pos)) {
+					m->queueSlot(i);
+					m->selected().clear();
+					return true;
+				}
+		if (m && playView(ctx) && pos.y >= kTabY && !(ctx.loop && m->cropView) && e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT)
+			return playPress(ctx, pos);
 		if (m && !ctx.loop && e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT) {
-			if (playView(ctx) || (pos.y >= kTabY && pos.y < kTabY + kTabH)) {  // an empty slot: the mode switch and pads still work
+			if (pos.y >= kTabY && pos.y < kTabY + kTabH) {  // an empty slot: the mode switch still works
 				for (int i = 0; i < 2; i++)
 					if (modeRect(i).contains(pos)) m->displayPage = i;
-				for (int i = 0; i < Spools::kSlots; i++)
-					if (playView(ctx) && padRect(ctx, i).contains(pos)) m->queueSlot(i);
-				if (pos.y < kRulerT && pos.y >= kTabY + kTabH && !m->edit().loading) chooseFile(m);
 			}
 			else if (!m->edit().loading) chooseFile(m);
 			return true;
@@ -330,14 +405,6 @@ struct LoopPage : Page {
 		}
 		if (optsView(ctx)) return optsDrag = opts->onButton(ctx, pos, e);
 		pressPos = pos;
-		if (pos.y >= kRulerT && playView(ctx)) {  // a pad queues its slot and opens it for editing
-			for (int i = 0; i < Spools::kSlots; i++)
-				if (padRect(ctx, i).contains(pos)) {
-					m->queueSlot(i);
-					m->selected().clear();
-				}
-			return true;
-		}
 		if (pos.y >= kRulerT && pos.x >= kLaneX) {
 			const Pattern p = shown(m, l);
 			const Steps st(ctx, p);
@@ -347,8 +414,10 @@ struct LoopPage : Page {
 				return true;
 			}
 			const int k = clipIndexAt(p, st.at(pos.x));
+			selStep = -1;
 			if (k < 0 || st.at(pos.x) >= p.steps) return true;
 			const Clip c = p.clips[size_t(k)];
+			selectClip(m, c.step);
 			clipStep = c.step;
 			clipLength = c.length;
 			clipMode = 0;
@@ -359,6 +428,7 @@ struct LoopPage : Page {
 		if (pos.x < g.x0) return true;  // the gutter
 		auto& sel = m->selected();
 		const size_t at = sliceAt(l, size_t(g.frame(pos.x)));
+		if (pos.y >= g.top && pos.y < g.bottom) selStep = -1;
 
 		if (pos.y >= kStripT && pos.y < kStripB) {  // the strip: vertical drag edits the tab's value
 			stripSlices = editTargets(m, at);
@@ -466,6 +536,7 @@ struct LoopPage : Page {
 					ghostStep = clamp(clipStep + int(std::round(d.x / stepW)), 0, base.steps - 1);
 					if (ghostDelete) p.remove(clipStep);
 					else p.move(clipStep, ghostStep);
+					selStep = ghostDelete ? -1 : ghostStep;
 				}
 				dragResult = setPattern(l, m->shownPattern(), p);
 				break;
@@ -537,7 +608,7 @@ struct LoopPage : Page {
 	// M mutes or unmutes the selection, or the slice under the pointer.
 	bool onKey(const DisplayContext& ctx, Vec pos, int key) override {
 		Spools* m = ctx.module;
-		if (!m || !ctx.loop || key != GLFW_KEY_M || m->cropView || optsView(ctx)) return false;
+		if (!m || !ctx.loop || key != GLFW_KEY_M || m->cropView || optsView(ctx) || playView(ctx)) return false;
 		Geometry g(ctx, *ctx.loop);
 		auto slices = m->selected();
 		if (slices.empty()) {
@@ -550,7 +621,7 @@ struct LoopPage : Page {
 
 	bool onContextMenu(const DisplayContext& ctx, Vec pos) override {
 		Spools* m = ctx.module;
-		if (!m || !ctx.loop || m->cropView || optsView(ctx) || pos.y < kLaneT || pos.y >= kStripB) return false;
+		if (!m || !ctx.loop || m->cropView || optsView(ctx) || playView(ctx) || pos.y < kLaneT || pos.y >= kStripB) return false;
 		Geometry g(ctx, *ctx.loop);
 		if (pos.x < g.x0) return false;
 		auto l = ctx.loop;
@@ -566,7 +637,7 @@ struct LoopPage : Page {
 	// Scroll zooms around the pointer.
 	bool onHoverScroll(const DisplayContext& ctx, Vec pos, const widget::Widget::HoverScrollEvent& e) override {
 		Spools* m = ctx.module;
-		if (!m || !ctx.loop || e.scrollDelta.y == 0 || m->cropView) return false;
+		if (!m || !ctx.loop || e.scrollDelta.y == 0 || m->cropView || playView(ctx)) return false;
 		if (optsView(ctx)) return pos.y >= kLaneT && opts->onHoverScroll(ctx, pos, e);
 		Geometry g(ctx, *ctx.loop);
 		float at = m->viewStart + (pos.x - g.x0) / (g.x1 - g.x0) * m->viewSpan;
@@ -620,24 +691,42 @@ struct LoopPage : Page {
 		nvgStroke(ctx.vg);
 		button(ctx, modeRect(0), "EDIT", !playView(ctx));
 		button(ctx, modeRect(1), "PLAY", playView(ctx));
-		for (int i = 0; i < kSliceTabs; i++) button(ctx, tabRect(i), tabSpec(SliceTab(i)).name, int(t) == i && !optsView(ctx));
-		button(ctx, tabRect(kSliceTabs), "OPTS", optsView(ctx));
-		// Pattern buttons: the shown pattern is filled, patterns with content are outlined, and while another is
-		// queued the one still playing is outlined in the second accent.
+		if (playView(ctx)) {
+			ctx.text(kTabsX, kTabY + 13, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, 12, kDim, "START");
+			for (int i = 0; i < kStartButtons; i++) button(ctx, startRect(i), kStartLabels[i], m->startAt == kStartIndex[i]);
+		}
+		else {
+			for (int i = 0; i < kSliceTabs; i++) button(ctx, tabRect(i), tabSpec(SliceTab(i)).name, int(t) == i && !optsView(ctx));
+			button(ctx, tabRect(kSliceTabs), "OPTS", optsView(ctx));
+		}
+		const math::Rect s0 = slotRect(ctx, 0);
+		ctx.text(s0.pos.x - 6, s0.pos.y + 13, NVG_ALIGN_RIGHT | NVG_ALIGN_BASELINE, 12, kDim, "SLOT");
+		const bool slotQueued = m->queuedSlot >= 0;
+		for (int i = 0; i < Spools::kSlots; i++)
+			selector(ctx, slotRect(ctx, i), i, i == m->editSlot, i == m->queuedSlot, i == m->playSlot, m->slots[i].filled);
 		const math::Rect r0 = patRect(ctx, 0);
 		ctx.text(r0.pos.x - 6, kTabY + 13, NVG_ALIGN_RIGHT | NVG_ALIGN_BASELINE, 12, kDim, "PAT");
-		const int cur = m->shownPattern(), playing = m->edit().pattern;
+		const int cur = m->shownPattern(), playing = m->edit().pattern, queued = m->edit().queuedPattern;
+		const bool slotStarting = slotQueued && m->editSlot == m->queuedSlot;
 		for (int i = 0; i < kPatterns; i++) {
-			const math::Rect r = patRect(ctx, i);
-			button(ctx, r, string::f("%d", i + 1), i == cur);
 			const bool content = ctx.loop && !ctx.loop->patterns[size_t(i)].isDefault();
-			if (i == cur || (!content && i != playing)) continue;
-			nvgBeginPath(ctx.vg);
-			nvgRoundedRect(ctx.vg, r.pos.x + 0.5f, r.pos.y + 0.5f, r.size.x - 1, r.size.y - 1, 2);
-			nvgStrokeColor(ctx.vg, i == playing ? kAlt : kOn);
-			nvgStrokeWidth(ctx.vg, 1);
-			nvgStroke(ctx.vg);
+			selector(ctx, patRect(ctx, i), i, i == cur, i == queued || (slotStarting && i == cur), i == playing && !slotStarting, content);
 		}
+	}
+
+	// A SLOT or PAT button: the shown one is filled, one with content is outlined, and the one still playing while
+	// another is queued is outlined in the second accent. A queued one flashes between filled and that playing look
+	// at 2 Hz until it starts (DESIGN §17.3).
+	static void selector(const DisplayContext& ctx, const math::Rect& r, int i, bool shown, bool queued, bool playing, bool content) {
+		const bool dark = queued && std::fmod(system::getTime(), 0.5) >= 0.25;
+		button(ctx, r, string::f("%d", i + 1), shown && !dark);
+		if (shown && !dark) return;
+		if (!(dark || playing || content)) return;
+		nvgBeginPath(ctx.vg);
+		nvgRoundedRect(ctx.vg, r.pos.x + 0.5f, r.pos.y + 0.5f, r.size.x - 1, r.size.y - 1, 2);
+		nvgStrokeColor(ctx.vg, dark || playing ? kAlt : kOn);
+		nvgStrokeWidth(ctx.vg, 1);
+		nvgStroke(ctx.vg);
 	}
 
 	// One waveform column over frames [f0, f1), coloured as the LOOP lane colours it.
@@ -656,6 +745,19 @@ struct LoopPage : Page {
 		}
 		const float yt = mid - clamp(hi, -1.f, 1.f) * amp, yb = mid - clamp(lo, -1.f, 1.f) * amp;
 		ctx.fillRect(x, yt, 1, std::max(1.f, yb - yt), nvg(rgb, alpha));
+	}
+
+	// What a clip plays, as waveform columns over [xa, xb): the loop from its slice on for `span` frames, wrapping.
+	static void clipWave(const DisplayContext& ctx, const Loop& l, int slice, double span, float xa, float xb, float mid, float amp) {
+		const double frames = double(l.audio->frames), from = double(l.slices[size_t(slice)].start), w = double(xb - xa);
+		size_t si = size_t(slice);
+		for (float x = xa; x < xb; x += 1.f) {
+			const size_t f0 = size_t(std::fmod(from + double(x - xa) / w * span, frames));
+			const size_t f1 = std::min(size_t(frames), f0 + std::max<size_t>(1, size_t(span / w)));
+			while (si + 1 < l.slices.size() && l.slices[si + 1].start <= f0) si++;
+			if (si > 0 && l.slices[si].start > f0) si = sliceAt(l, f0);
+			column(ctx, l, f0, f1, si, x, mid, amp, l.slices[si].p.mute ? 0.25f : 0.8f);
+		}
 	}
 
 	// The step ruler with the end marker, and the PATTERN lane: each clip shows the loop from its slice on to the
@@ -695,27 +797,19 @@ struct LoopPage : Page {
 		for (int s = 0; s <= st.shown; s++) ctx.fillRect(std::round(st.x(s)), st.top, 1, st.bottom - st.top, s % perBeat ? kGrid : withAlpha(kEdge, 0.6f));
 		if (p.steps < st.shown) ctx.fillRect(st.x(p.steps), st.top, st.x1 - st.x(p.steps), st.bottom - st.top, withAlpha(kBg, 0.6f));
 
-		const double stepBeats = double(l.meterNum * 4 / std::max(1, l.meterDen)) / perBar;
-		const double framesPerStep = stepBeats * 60.0 / l.bpm * l.audio->sampleRate, frames = double(l.audio->frames);
+		const double perStep = framesPerStep(l, p);
+		const int sel = selectedClip(m, p);
 		const float wTop = st.top + 13, mid = (wTop + st.bottom - 2) / 2, amp = (st.bottom - 2 - wTop) / 2;
 		for (size_t k = 0; k < p.clips.size(); k++) {
 			const Clip& c = p.clips[k];
 			const int gap = p.gapAfter(k);
 			const float xa = st.x(c.step), xb = st.x(c.step + gap);
 			if (size_t(c.slice) >= l.slices.size()) continue;
-			const double from = double(l.slices[size_t(c.slice)].start), span = gap * framesPerStep;
-			size_t si = size_t(c.slice);
-			for (float x = xa + 2; x < xb - 2; x += 1.f) {
-				const double f = std::fmod(from + double(x - xa - 2) / double(xb - xa - 4) * span, frames);
-				const size_t f0 = size_t(f), f1 = std::min(size_t(frames), f0 + std::max<size_t>(1, size_t(span / double(xb - xa - 4))));
-				while (si + 1 < l.slices.size() && l.slices[si + 1].start <= f0) si++;
-				if (si > 0 && l.slices[si].start > f0) si = sliceAt(l, f0);
-				column(ctx, l, f0, f1, si, x, mid, amp, l.slices[si].p.mute ? 0.25f : 0.8f);
-			}
+			clipWave(ctx, l, c.slice, gap * perStep, xa + 2, xb - 2, mid, amp);
 			nvgBeginPath(vg);
 			nvgRoundedRect(vg, xa + 1, st.top + 1, xb - xa - 2, st.bottom - st.top - 2, 2);
-			nvgStrokeColor(vg, kEdge);
-			nvgStrokeWidth(vg, 1.3f);
+			nvgStrokeColor(vg, int(k) == sel ? kText : kEdge);
+			nvgStrokeWidth(vg, int(k) == sel ? 2.f : 1.3f);
 			nvgStroke(vg);
 			std::string label = string::f("S%d", c.slice + 1);
 			if (c.length != 1) label += string::f(" ×%g", double(c.length));
@@ -791,7 +885,6 @@ struct LoopPage : Page {
 			right -= nvgTextBounds(vg, 0, 0, s.c_str(), nullptr, nullptr) + 8;
 		};
 		item(string::f("%.1f%s BPM", module->currentBpm.load(), loop.bpmKnown ? "" : "?"), kReadout, kText);
-		item(string::f("SLOT %d", module->editSlot + 1), kReadout, kText);
 		const size_t n = loop.slices.size(), nsel = module->selected().size();
 		if (nsel == 1) item(string::f("SLICE %zu", module->selected()[0] + 1), kReadout, kAccent);
 		else if (nsel > 1) item(string::f("%zu SEL", nsel), kReadout, kAccent);
@@ -856,84 +949,114 @@ struct LoopPage : Page {
 		const auto& loop = ctx.loop;
 		drawFrame(ctx);
 		if (!loop) {
+			if (playView(ctx)) {
+				drawTabs(ctx);
+				return drawGrid(ctx);
+			}
 			std::string msg = !module ? "SPOOLS" : module->edit().loading ? "LOADING..." : "CLICK TO LOAD A SAMPLE";
 			const float cx = (kPad + w - kPad) / 2;
-			const bool pads = playView(ctx);
-			const float my = pads ? (kLaneT + kStripB) / 2 : h / 2 - 4;
+			const float my = h / 2 - 4;
 			if (module) msg = string::f("SLOT %d: ", module->editSlot + 1) + msg;
 			ctx.text(cx, my, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE, kTitle, kText, msg);
 			if (module) {
 				std::string err = module->getStatus();
 				if (!err.empty()) ctx.text(cx, my + 20, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE, kBody, kAccent, err);
 			}
-			if (module) {
-				drawTabs(ctx);
-				if (pads) drawPads(ctx);
-			}
+			if (module) drawTabs(ctx);
 			return;
 		}
 		drawHeader(ctx);
 		if (module->cropView) return drawCrop(ctx);
 		drawTabs(ctx);
 		if (optsView(ctx)) return opts->draw(ctx);
+		if (playView(ctx)) return drawGrid(ctx);
 		drawLane(ctx);
 		drawStrip(ctx);
-		if (playView(ctx)) drawPads(ctx);
-		else drawPattern(ctx);
+		drawPattern(ctx);
 	}
 
-	// Eight slot pads: number, file name and a mini waveform. The playing pad is outlined and marked ▶ with its
-	// playhead; a queued pad has a dashed outline and NEXT; an empty one says so.
-	void drawPads(const DisplayContext& ctx) {
+	// The PLAY grid (DESIGN §17.5): each cell previews what its pattern plays, an empty pattern is a dot and an empty
+	// slot's row is blank. The playing cell is outlined in the accent with its playhead; a queued cell flashes into
+	// that look at 2 Hz until it starts, outlined in the second accent between flashes.
+	void drawGrid(const DisplayContext& ctx) {
 		NVGcontext* vg = ctx.vg;
 		Spools* m = ctx.module;
-		const math::Rect all(padRect(ctx, 0).pos, padRect(ctx, 7).getBottomRight().minus(padRect(ctx, 0).pos));
-		gutter(ctx, all.pos.y, all.size.y, kAlt, "SLOTS");
-		const int playing = m->playSlot, queued = m->queuedSlot;
-		for (int i = 0; i < Spools::kSlots; i++) {
-			const math::Rect r = padRect(ctx, i);
-			Slot& slot = m->slots[i];
-			const auto l = slot.filled ? slot.loop() : nullptr;
-			const bool play = i == playing, next = i == queued;
-			nvgBeginPath(vg);
-			nvgRoundedRect(vg, r.pos.x, r.pos.y, r.size.x, r.size.y, 3);
-			nvgFillColor(vg, play ? kTab : kLane);
-			nvgFill(vg);
-			if (l) {
-				const float x0 = r.pos.x + 4, x1 = r.pos.x + r.size.x - 4, top = r.pos.y + 14, bottom = r.pos.y + r.size.y - 3;
-				const float mid = (top + bottom) / 2, amp = (bottom - top) / 2;
-				const double frames = double(l->audio->frames), per = frames / double(x1 - x0);
-				size_t si = 0;
-				for (float x = x0; x < x1; x += 1.f) {
-					const size_t f0 = size_t(double(x - x0) * per), f1 = std::max(f0 + 1, size_t(double(x + 1 - x0) * per));
-					while (si + 1 < l->slices.size() && l->slices[si + 1].start <= f0) si++;
-					column(ctx, *l, f0, f1, si, x, mid, amp, 0.8f);
-				}
-				if (play)
-					for (int c = 0; c < m->activeChannels; c++) {
-						const float pos = m->playheads[c];
-						if (pos < 0 || m->playingSlice[c] < 0) continue;
-						const float px = x0 + float(pos / frames) * (x1 - x0);
-						ctx.fillRect(px, top, 1.3f, bottom - top, nvgRGB(0xff, 0xff, 0xff));
-					}
-			}
-			else ctx.text(r.pos.x + r.size.x / 2, r.pos.y + r.size.y / 2 + 8, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE, 11, kDim, "empty");
-			std::string name = l ? system::getStem(l->sourcePath.empty() ? slot.path : l->sourcePath) : "";
-			nvgSave(vg);
-			nvgIntersectScissor(vg, r.pos.x, r.pos.y, r.size.x - (play || next ? 34 : 4), 14);
-			ctx.text(r.pos.x + 5, r.pos.y + 11, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, 11, l ? kText : kDim, string::f("%d %s", i + 1, name.c_str()));
-			nvgRestore(vg);
-			if (play || next) {
-				nvgBeginPath(vg);
-				nvgRoundedRect(vg, r.pos.x + 0.75f, r.pos.y + 0.75f, r.size.x - 1.5f, r.size.y - 1.5f, 3);
-				nvgStrokeColor(vg, play ? kOn : kAlt);
-				nvgStrokeWidth(vg, play ? 1.8f : 1.6f);
-				nvgStroke(vg);
-				if (play) triangle(vg, r.pos.x + r.size.x - 9, r.pos.y + 7, 4, 1, kOn);
-				else ctx.text(r.pos.x + r.size.x - 5, r.pos.y + 11, NVG_ALIGN_RIGHT | NVG_ALIGN_BASELINE, 11, kAlt, "NEXT");
-			}
-			if (i == m->editSlot) ctx.fillRect(r.pos.x + 5, r.pos.y + r.size.y - 3, r.size.x - 10, 2, kText);
+		const int playSlot = m->playSlot, playPat = m->slots[playSlot].pattern;
+		int qSlot = m->queuedSlot, qPat = qSlot >= 0 ? m->slots[qSlot].pattern.load() : -1;
+		if (qSlot < 0 && m->slots[playSlot].queuedPattern >= 0) {
+			qSlot = playSlot;
+			qPat = m->slots[playSlot].queuedPattern;
 		}
+		const bool flash = std::fmod(system::getTime(), 0.5) < 0.25;
+		for (int j = 0; j < kPatterns; j++) {
+			const math::Rect c = cellRect(ctx, 0, j);
+			ctx.text(c.pos.x + c.size.x / 2, kGridT + 10, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE, 11, kDim, string::f("PAT %d", j + 1));
+		}
+		for (int i = 0; i < Spools::kSlots; i++) {
+			Slot& s = m->slots[i];
+			const auto l = s.filled ? s.loop() : nullptr;
+			const math::Rect n = nameRect(ctx, i);
+			if (i == m->editSlot) ctx.fillRect(n.pos.x, n.pos.y + 2, 2, n.size.y - 4, kOn);
+			const std::string name = l ? system::getStem(l->sourcePath.empty() ? s.path : l->sourcePath) : s.loading ? "loading..." : "empty";
+			nvgSave(vg);
+			nvgIntersectScissor(vg, n.pos.x, n.pos.y, n.size.x, n.size.y);
+			ctx.text(n.pos.x + 6, n.pos.y + n.size.y - 3, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, 12, l ? kText : kDim, string::f("%d %s", i + 1, name.c_str()));
+			nvgRestore(vg);
+			for (int j = 0; j < kPatterns; j++) {
+				const math::Rect r = cellRect(ctx, i, j);
+				const bool playing = i == playSlot && j == playPat, queued = i == qSlot && j == qPat, lit = playing || (queued && flash);
+				nvgBeginPath(vg);
+				nvgRoundedRect(vg, r.pos.x, r.pos.y, r.size.x, r.size.y, 2);
+				nvgFillColor(vg, kLane);
+				nvgFill(vg);
+				if (lit) ctx.fillRect(r.pos.x, r.pos.y, r.size.x, r.size.y, withAlpha(kOn, 0.22f));
+				const Pattern* p = l ? &l->patterns[size_t(j)] : nullptr;
+				const float x0 = r.pos.x + 2, stepW = p ? (r.size.x - 4) / float(std::max(1, p->steps)) : 0, mid = r.pos.y + r.size.y / 2;
+				if (p && p->isDefault()) ctx.fillRect(r.pos.x + r.size.x / 2 - 1, mid - 1, 2, 2, kDim);
+				else if (p) {
+					const double perStep = framesPerStep(*l, *p);
+					for (size_t k = 0; k < p->clips.size(); k++) {
+						const Clip& c = p->clips[k];
+						const int gap = p->gapAfter(k);
+						if (size_t(c.slice) < l->slices.size())
+							clipWave(ctx, *l, c.slice, gap * perStep, x0 + stepW * float(c.step), x0 + stepW * float(c.step + gap), mid, r.size.y / 2 - 2);
+					}
+				}
+				if (playing && p) ctx.fillRect(x0 + stepW * (float(m->playStep) + m->playFrac), r.pos.y + 1, 1.3f, r.size.y - 2, nvgRGB(0xff, 0xff, 0xff));
+				if (!(lit || queued)) continue;
+				nvgBeginPath(vg);
+				nvgRoundedRect(vg, r.pos.x + 0.75f, r.pos.y + 0.75f, r.size.x - 1.5f, r.size.y - 1.5f, 2);
+				nvgStrokeColor(vg, lit ? kOn : kAlt);
+				nvgStrokeWidth(vg, 1.6f);
+				nvgStroke(vg);
+			}
+		}
+	}
+
+	// The stretch of loop the selected clip plays (DESIGN §17.4): from its slice for its span of steps, wrapping
+	// round the loop's end, tinted and outlined in the second accent and labelled with its steps.
+	void drawClipRegion(const DisplayContext& ctx, const Geometry& g) {
+		const Loop& l = *ctx.loop;
+		const Pattern& p = l.patterns[size_t(ctx.module->shownPattern())];
+		const int k = selectedClip(ctx.module, p);
+		if (k < 0 || size_t(p.clips[size_t(k)].slice) >= l.slices.size()) return;
+		const Clip& c = p.clips[size_t(k)];
+		const int gap = p.gapAfter(size_t(k));
+		const double frames = double(l.audio->frames), from = double(l.slices[size_t(c.slice)].start);
+		const double to = from + std::min(frames, gap * framesPerStep(l, p));
+		const auto region = [&](double a, double b) {
+			const float xa = g.x(a), xb = g.x(b);
+			ctx.fillRect(xa, g.top, xb - xa, g.bottom - g.top, withAlpha(kAlt, 0.16f));
+			nvgBeginPath(ctx.vg);
+			nvgRect(ctx.vg, xa + 0.75f, g.top + 0.75f, xb - xa - 1.5f, g.bottom - g.top - 1.5f);
+			nvgStrokeColor(ctx.vg, kAlt);
+			nvgStrokeWidth(ctx.vg, 1.5f);
+			nvgStroke(ctx.vg);
+		};
+		region(from, std::min(to, frames));
+		if (to > frames) region(0, to - frames);
+		const std::string label = gap > 1 ? string::f("STEP %d-%d", c.step + 1, c.step + gap) : string::f("STEP %d", c.step + 1);
+		ctx.text(g.x(from) + 4, g.bottom - 5, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, 11, kAlt, label);
 	}
 
 	void drawLane(const DisplayContext& ctx) {
@@ -1038,6 +1161,8 @@ struct LoopPage : Page {
 			nvgStroke(vg);
 			for (float lx : {la, lb}) ctx.fillRect(lx - 3, bottom - kHandleBand, 6, 6, kAlt);
 		}
+
+		drawClipRegion(ctx, g);
 
 		// Playheads.
 		for (int c = 0; c < module->activeChannels; c++) {

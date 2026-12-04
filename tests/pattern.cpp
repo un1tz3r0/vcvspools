@@ -63,8 +63,9 @@ TEST_CASE("normalize drops slices that no longer exist and fixes the step count"
 
 TEST_CASE("slice edits carry clips to the slice holding their old start") {
 	auto l = std::const_pointer_cast<Loop>(std::shared_ptr<const Loop>(evenLoop(4)));
+	CHECK(l->patterns[0].steps == 8);  // empty patterns span the loop: 2 beats
 	l->patterns[2].place(4, 3);
-	l->patterns[2].place(8, 1);
+	l->patterns[2].place(6, 1);
 	auto split = addSlice(*l, 6000);  // inside slice 0: later slices shift up
 	CHECK(split->patterns[2].clips[1].slice == 4);
 	CHECK(split->patterns[2].clips[2].slice == 2);
@@ -74,9 +75,9 @@ TEST_CASE("slice edits carry clips to the slice holding their old start") {
 	auto cropped = recrop(*l, {24000, 48000});  // keeps slices 2 and 3 only
 	REQUIRE(cropped->patterns[2].clips.size() == 2);
 	CHECK(cropped->patterns[2].clips[1] == Clip{4, 1, 1});
-	auto even = sliceEvenly(*l, 2);
-	CHECK(even->patterns[2].clips[1].slice == 1);
-	CHECK(even->patterns[2].clips[2].slice == 0);
+	auto even = sliceEvenly(*l, 2);  // re-slicing resets patterns (DESIGN §17.2)
+	CHECK(even->patterns[2].isDefault());
+	CHECK(even->patterns[2].steps == blankPattern(*even).steps);
 	CHECK(moveBoundary(*l, 1, 15000)->patterns[2] == l->patterns[2]);
 }
 
@@ -87,29 +88,17 @@ TEST_CASE("slices start unmuted with zero CV") {
 	CHECK(p.cvB == 0);
 }
 
-TEST_CASE("pattern options clamp, and end actions pick the next pattern") {
+TEST_CASE("pattern options clamp; START AT follows the global setting by default") {
 	Pattern p;
-	p.opt.loopFrom = 20;
-	p.opt.loopTo = 99;
 	p.opt.stepChance = 5;
 	p.clips[0].repeat = 40;
 	p.normalize();
-	CHECK(p.opt.loopFrom == 15);
-	CHECK(p.opt.loopTo == -1);
-	CHECK(p.loopEnd() == 15);
 	CHECK(p.opt.stepChance == 2);
 	CHECK(p.clips[0].repeat == kMaxRepeat);
 	CHECK_FALSE(p.isDefault());
 	CHECK(gridStepsPerBar(PatternOptions{}.grid) == 16);
 	CHECK(startBars(kStartPatternEnd) < 0);
 	CHECK(ratchetHits(4) == 6);
-
-	PatternBank bank;
-	CHECK(endTarget(bank, 7, EndNext, 0) == 0);
-	CHECK(endTarget(bank, 0, EndPrevious, 0) == 7);
-	CHECK(endTarget(bank, 3, EndStop, 0) == -1);
-	CHECK(endTarget(bank, 3, EndPattern1 + 5, 0) == 5);
-	bank[6].place(4, 1);
-	CHECK(endTarget(bank, 3, EndRandom, 0.99f) == 6);
-	CHECK(endTarget(bank, 6, EndRandom, 0.5f) != 6);
+	CHECK(resolveStart(PatternOptions{}.startAt, 7) == 7);
+	CHECK(resolveStart(kStartNow, 7) == kStartNow);
 }

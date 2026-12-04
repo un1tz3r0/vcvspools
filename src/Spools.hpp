@@ -28,6 +28,7 @@ struct SavedLoop {
 	size_t regionStart = 0, regionEnd = 0;
 	int sliced = -1;  // spools::SliceSource, or -1 when the patch predates 2.13
 	spools::PatternBank patterns;
+	bool hasPatterns = false;  // the JSON held patterns
 };
 
 // One of the eight loop slots (DESIGN §15.4): a loop with its slices and patterns, and its file bookkeeping.
@@ -106,8 +107,11 @@ struct Spools : Module {
 	int editSlot = 0;                // slot shown and edited on the display (UI thread)
 	std::atomic<int> playSlot{0};    // slot the audio thread plays
 	std::atomic<int> queuedSlot{-1}; // slot to start at the next launch point
+	std::atomic<int> startAt{spools::kStartPatternEnd};  // global START (DESIGN §17.5); patterns set to "global" follow it
 	int lastKnobPattern = -1;        // audio thread
-	void queueSlot(int slot);        // UI: a pad click (DESIGN §15.4)
+	void queueSlot(int slot);        // UI: a SLOT button or grid click (DESIGN §17.1)
+	void followPlay();               // UI: the display shows the slot playing or queued, also when CV switches it
+	int followed = -1;               // UI: the slot followPlay() last saw
 	void queuePattern(int pattern);  // UI: a pattern button, for the edited slot
 	int shownPattern();              // UI: the edited slot's pattern on the display (a queued one already)
 	void clearSlot(int slot);        // UI: empties the slot
@@ -124,7 +128,6 @@ struct Spools : Module {
 	int heldSlice = -1;                    // last slice the main voice played: SLICE and CV A/B hold it
 	float internalDelay = -1;              // seconds until a pattern step triggers, while INDEX is patched
 	bool patternEnded = false;
-	bool stopped = false;                  // an end action stopped the pattern; RESET or a new pattern restarts it
 	double restartBeats = -1;              // >= 0: start the pattern this far in (beats) on the next sample
 	double startElapsed = 0;               // pattern beats into the clip at a mid-clip start
 	dsp::SchmittTrigger gateTrigger;
@@ -146,6 +149,7 @@ struct Spools : Module {
 	std::atomic<bool> eco{false};
 	std::atomic<bool> embedAudio{true};
 	std::atomic<bool> writeSidecars{true};
+	std::atomic<bool> sidecarPatterns{true};  // patterns travel in sidecar files (DESIGN §17.2)
 	std::atomic<bool> retriggerPerNote{false};
 	std::atomic<float> loopXfade{0.01f};  // seconds
 	std::atomic<float> transientPreserve{1}, stretchTail{1};  // Stretch tail, 0..1
