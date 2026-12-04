@@ -477,3 +477,44 @@ Previews as built (2.18):
 ### 16.6 State
 
 Pattern options and the clips' chance, rate and repeat are stored in the patch and in sidecar version 3. Version 1 and 2 sidecars still load.
+
+## 17. Simpler slots, patterns and play view (2.19 onward)
+
+Status: draft for sign-off, 2026-12-04. Where this section and §15–§16 disagree, this section wins.
+
+![Edit mode: SLOT buttons, a queued slot and pattern lit, the selected clip's loop region](docs/images/s17-dark-edit.png)
+![PLAY mode: the 64-cell grid and the global START](docs/images/s17-dark-play.png)
+![PLAY mode, light panel](docs/images/s17-light-play.png)
+
+### 17.1 One current slot
+
+Eight slots, each with one loop and eight patterns. The header gets **SLOT 1–8** buttons directly above the **PAT 1–8** buttons, replacing the "SLOT n" text. Both rows work the same way: a click shows that slot or pattern on the display and queues it to play. The display always shows the current slot, the one playing or queued, so there is no separate "edited slot" any more. Lit = playing; outlined = has content. The slot pads of §15.2 go away (the PLAY grid replaces them).
+
+### 17.2 Patterns follow the loop
+
+Patterns already travel in the loop's sidecar (version 3). Right-click → **Browsing → Patterns in sidecar files** (default on) can turn that off. Off: patterns are kept in the patch only, and a loop loaded elsewhere brings its slices but not its patterns.
+
+Re-slicing a loop (Slice on load, Re-slice now, or a crop that re-slices plain audio) replaces every non-empty pattern with an empty one. Hand edits to slices (split, merge, moving an edge) keep the patterns, mapped onto the new slices as now. An empty pattern is slice 1 on step 1, as long as the loop: its length in 1/16 steps, 1–64. New and reset patterns use that length too.
+
+### 17.3 Queued items flash
+
+A queued SLOT, PAT or grid cell flashes at about 2 Hz in the playing style until its start point comes, then stays lit. The one it replaces stays lit until then.
+
+### 17.4 The selected clip's loop region
+
+Clicking a clip in the PATTERN lane selects it (white outline). The LOOP lane then outlines and tints, in the second accent, the stretch of loop that clip plays: from its slice for the clip's span of steps, wrapping round the loop's end, labelled with its steps (STEP 9–11).
+
+### 17.5 PLAY grid
+
+PLAY mode swaps the LOOP lane, strip and PATTERN lane for an 8 × 8 grid: rows are slots (number and file name at the left), columns are patterns 1–8. Each cell shows a mini preview of what that pattern plays; an empty pattern shows a dot, and an empty slot's row is blank. The playing cell is outlined in the accent with its playhead; a queued cell flashes. Clicking a cell queues that slot and pattern. Clicking an empty slot's name loads a file into it.
+
+In PLAY mode the tab row's slice tabs give way to the global **START** quantize: NOW, 1/16, 1/4, BAR, 2 BARS, 4 BARS, END (pattern end, the default).
+
+### 17.6 Pattern options, simplified
+
+Patterns loop forever. A new pattern or slot starts when the current pattern ends or at the next start point, and nothing else moves on by itself. Removed:
+
+- **END**, **END CHANCE** and **ALT** (end actions);
+- **LOOP FROM**, **LOOP TO** and **LOOPS** (step loop ranges).
+
+**START AT** gains a first choice, **global** (the default), which follows the START setting above; the other choices still override it per pattern. The OPTS settings that remain are GRID, STEPS, START AT, START FROM, STEP CHANCE and the PITCH, LENGTH, OFFSET, MULT and RATE offsets. The operations and the step strip stay. Saved end actions and step loops in patches and sidecars are ignored.
