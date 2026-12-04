@@ -351,6 +351,7 @@ struct SpoolsWidget : ModuleWidget {
 
 	void step() override {
 		if (auto* m = getModule<Spools>()) {
+			m->followPlay();
 			m->takeBrowse();
 			m->watchSliceSelector();
 			m->flushHistory();

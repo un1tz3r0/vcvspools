@@ -96,6 +96,17 @@ void Spools::queueSlot(int slot) {
 	queuedSlot = slot == playSlot ? -1 : slot;
 }
 
+void Spools::followPlay() {
+	const int q = queuedSlot, target = q >= 0 ? q : playSlot.load();
+	if (target == followed) return;
+	followed = target;
+	if (target != editSlot) {
+		editSlot = target;
+		selected().clear();
+		refreshFolder(true);
+	}
+}
+
 void Spools::queuePattern(int pattern) {
 	Slot& s = edit();
 	pattern = clamp(pattern, 0, kPatterns - 1);

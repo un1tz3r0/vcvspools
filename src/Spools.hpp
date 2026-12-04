@@ -108,7 +108,9 @@ struct Spools : Module {
 	std::atomic<int> queuedSlot{-1}; // slot to start at the next launch point
 	std::atomic<int> startAt{spools::kStartPatternEnd};  // global START (DESIGN §17.5); patterns set to "global" follow it
 	int lastKnobPattern = -1;        // audio thread
-	void queueSlot(int slot);        // UI: a pad click (DESIGN §15.4)
+	void queueSlot(int slot);        // UI: a SLOT button or grid click (DESIGN §17.1)
+	void followPlay();               // UI: the display shows the slot playing or queued, also when CV switches it
+	int followed = -1;               // UI: the slot followPlay() last saw
 	void queuePattern(int pattern);  // UI: a pattern button, for the edited slot
 	int shownPattern();              // UI: the edited slot's pattern on the display (a queued one already)
 	void clearSlot(int slot);        // UI: empties the slot

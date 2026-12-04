@@ -108,7 +108,7 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
 
 - [ ] **2.19 Simpler slots, patterns and play view** (DESIGN §17)
   - [x] 2.19.1 Pattern options simplified: end actions and step loops removed; START AT "global" and the global START setting
-  - [ ] 2.19.2 One current slot: SLOT 1–8 buttons above PAT 1–8, click shows and queues; slot pads removed
+  - [x] 2.19.2 One current slot: SLOT 1–8 buttons above PAT 1–8, click shows and queues; slot pads removed
   - [ ] 2.19.3 Patterns follow the loop: sidecar pattern toggle; re-slicing resets non-empty patterns; empty pattern = loop length in steps
   - [ ] 2.19.4 Queued SLOT, PAT and grid cells flash until they start
   - [ ] 2.19.5 The selected clip outlines and tints its region of the loop

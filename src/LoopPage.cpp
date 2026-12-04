@@ -56,6 +56,9 @@ math::Rect padRect(const DisplayContext& ctx, int i) {
 math::Rect patRect(const DisplayContext& ctx, int i) {
 	return math::Rect(Vec(ctx.area.size.x - kPad - kPatStep * kPatterns + 3 + kPatStep * float(i), kTabY), Vec(kPatBtn, kTabH));
 }
+// SLOT 1–8 in the header, right above the pattern buttons (DESIGN §17.1).
+math::Rect slotRect(const DisplayContext& ctx, int i) { return math::Rect(Vec(patRect(ctx, i).pos.x, 3), Vec(kPatBtn, kTabH)); }
+constexpr float kSlotLabelW = 36;  // "SLOT" left of the slot buttons
 
 // The PATTERN lane's step grid: whole bars, enough for the pattern (DESIGN §15.2).
 struct Steps {
@@ -161,7 +164,7 @@ struct LoopPage : Page {
 			}
 	}
 
-	static math::Rect cropButton(const DisplayContext& ctx) { return math::Rect(Vec(ctx.area.size.x - kPad - 40, 4), Vec(40, 16)); }
+	static math::Rect cropButton(const DisplayContext& ctx) { return math::Rect(Vec(slotRect(ctx, 0).pos.x - kSlotLabelW - 48, 4), Vec(40, 16)); }
 
 	Range shownCrop(const Loop& l) const { return previewing ? cropPreview : l.crop; }
 
@@ -284,6 +287,13 @@ struct LoopPage : Page {
 
 	bool onButton(const DisplayContext& ctx, Vec pos, const widget::Widget::ButtonEvent& e) override {
 		Spools* m = ctx.module;
+		if (m && e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT)
+			for (int i = 0; i < Spools::kSlots; i++)
+				if (slotRect(ctx, i).contains(pos)) {
+					m->queueSlot(i);
+					m->selected().clear();
+					return true;
+				}
 		if (m && !ctx.loop && e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT) {
 			if (playView(ctx) || (pos.y >= kTabY && pos.y < kTabY + kTabH)) {  // an empty slot: the mode switch and pads still work
 				for (int i = 0; i < 2; i++)
@@ -622,6 +632,21 @@ struct LoopPage : Page {
 		button(ctx, modeRect(1), "PLAY", playView(ctx));
 		for (int i = 0; i < kSliceTabs; i++) button(ctx, tabRect(i), tabSpec(SliceTab(i)).name, int(t) == i && !optsView(ctx));
 		button(ctx, tabRect(kSliceTabs), "OPTS", optsView(ctx));
+		// Slot buttons, like the pattern buttons below: the shown slot is filled, filled slots are outlined, and
+		// while another is queued the one still playing is outlined in the second accent.
+		const math::Rect s0 = slotRect(ctx, 0);
+		ctx.text(s0.pos.x - 6, s0.pos.y + 13, NVG_ALIGN_RIGHT | NVG_ALIGN_BASELINE, 12, kDim, "SLOT");
+		for (int i = 0; i < Spools::kSlots; i++) {
+			const math::Rect r = slotRect(ctx, i);
+			const bool shownSlot = i == m->editSlot, playingSlot = i == m->playSlot;
+			button(ctx, r, string::f("%d", i + 1), shownSlot);
+			if (shownSlot || (!m->slots[i].filled && !playingSlot)) continue;
+			nvgBeginPath(ctx.vg);
+			nvgRoundedRect(ctx.vg, r.pos.x + 0.5f, r.pos.y + 0.5f, r.size.x - 1, r.size.y - 1, 2);
+			nvgStrokeColor(ctx.vg, playingSlot ? kAlt : kOn);
+			nvgStrokeWidth(ctx.vg, 1);
+			nvgStroke(ctx.vg);
+		}
 		// Pattern buttons: the shown pattern is filled, patterns with content are outlined, and while another is
 		// queued the one still playing is outlined in the second accent.
 		const math::Rect r0 = patRect(ctx, 0);
@@ -791,7 +816,6 @@ struct LoopPage : Page {
 			right -= nvgTextBounds(vg, 0, 0, s.c_str(), nullptr, nullptr) + 8;
 		};
 		item(string::f("%.1f%s BPM", module->currentBpm.load(), loop.bpmKnown ? "" : "?"), kReadout, kText);
-		item(string::f("SLOT %d", module->editSlot + 1), kReadout, kText);
 		const size_t n = loop.slices.size(), nsel = module->selected().size();
 		if (nsel == 1) item(string::f("SLICE %zu", module->selected()[0] + 1), kReadout, kAccent);
 		else if (nsel > 1) item(string::f("%zu SEL", nsel), kReadout, kAccent);
