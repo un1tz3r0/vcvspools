@@ -7,8 +7,7 @@ namespace spools {
 
 // The OPTS tab's settings (DESIGN §16.5), each a list of values picked by index, so dragging, the menu and
 // double-click all work the same way.
-enum class Opt : int { Grid, Steps, StartAt, StartFrom, LoopFrom, LoopTo, Loops, StepChance, End, EndChance, Alt, Mult,
-	Pitch, Length, Offset, Rate, kCount };
+enum class Opt : int { Grid, Steps, StartAt, StartFrom, StepChance, Mult, Pitch, Length, Offset, Rate, kCount };
 constexpr int kOpts = int(Opt::kCount);
 
 const char* optName(Opt o);

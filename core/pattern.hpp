@@ -33,27 +33,24 @@ inline int gridStepsPerBar(int i) {
 	static const int steps[kGrids] = {1, 2, 4, 8, 12, 16, 24, 32, 64};
 	return steps[std::clamp(i, 0, kGrids - 1)];
 }
-constexpr int kStarts = 10, kStartPatternEnd = kStarts - 1;  // now, 1/32 … 4 bars, pattern end
-inline double startBars(int i) {  // 0 = now, -1 = at the pattern end
-	static const double bars[kStarts] = {0, 1.0 / 32, 1.0 / 16, 1.0 / 8, 1.0 / 4, 1.0 / 2, 1, 2, 4, -1};
+// Start points (DESIGN §17.6): global (the module's START), now, 1/32 … 4 bars, pattern end.
+constexpr int kStarts = 11, kStartGlobal = 0, kStartNow = 1, kStartPatternEnd = kStarts - 1;
+inline double startBars(int i) {  // 0 = now, -1 = at the pattern end; global resolves first (resolveStart)
+	static const double bars[kStarts] = {-1, 0, 1.0 / 32, 1.0 / 16, 1.0 / 8, 1.0 / 4, 1.0 / 2, 1, 2, 4, -1};
 	return bars[std::clamp(i, 0, kStarts - 1)];
 }
-enum EndAction : int { EndRepeat, EndNext, EndPrevious, EndFirst, EndRandom, EndStop, EndPattern1, kEndActions = EndPattern1 + 8 };
+inline int resolveStart(int patternStart, int globalStart) { return patternStart == kStartGlobal ? globalStart : patternStart; }
 
 struct PatternOptions {
 	int grid = 5;                       // 1/16
-	int startAt = kStartPatternEnd;
+	int startAt = kStartGlobal;
 	bool continuePhase = false;         // Start from: Restart or Continue
-	int loopFrom = 0, loopTo = -1;      // step range; loopTo < 0 = the last step
-	int loops = 1;                      // times the range plays before going on; 0 = forever
-	int endAction = EndRepeat, altAction = EndRepeat;
-	float endChance = 1, stepChance = 1;
+	float stepChance = 1;
 	float pitch = 0, length = 1, offset = 0, rate = 0;  // added (pitch, offset, rate in octaves) or multiplied (length)
 	int mult = 0;                       // MULT steps
 	bool operator==(const PatternOptions& o) const {
-		return grid == o.grid && startAt == o.startAt && continuePhase == o.continuePhase && loopFrom == o.loopFrom &&
-			loopTo == o.loopTo && loops == o.loops && endAction == o.endAction && altAction == o.altAction &&
-			endChance == o.endChance && stepChance == o.stepChance && pitch == o.pitch && length == o.length &&
+		return grid == o.grid && startAt == o.startAt && continuePhase == o.continuePhase && stepChance == o.stepChance &&
+			pitch == o.pitch && length == o.length &&
 			offset == o.offset && rate == o.rate && mult == o.mult;
 	}
 };
@@ -67,7 +64,6 @@ struct Pattern {
 	PatternOptions opt;
 
 	bool operator==(const Pattern& o) const { return steps == o.steps && clips == o.clips && opt == o.opt; }
-	int loopEnd() const { return opt.loopTo < 0 ? steps - 1 : opt.loopTo; }  // last step of the loop range
 	// The untouched pattern: slice 1 on step 1, so the loop plays straight through.
 	bool isDefault() const { return *this == Pattern{}; }
 
@@ -86,10 +82,6 @@ struct Pattern {
 
 constexpr int kPatterns = 8;
 using PatternBank = std::array<Pattern, kPatterns>;
-
-// The pattern an end action moves to from `current`, or -1 for stop. Random picks among the other patterns
-// with content (or any other, when none has), using r in [0, 1).
-int endTarget(const PatternBank& bank, int current, int action, float r);
 
 // After a slice-map edit, points clips of `to.patterns` (copied from `from`) at the slice of `to` that holds
 // the source frame where their old slice started. Clips that fall outside `to`'s crop are dropped.

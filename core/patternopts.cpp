@@ -7,11 +7,9 @@ namespace spools {
 
 namespace {
 const char* kGridNames[kGrids] = {"1 bar", "1/2", "1/4", "1/8", "1/12", "1/16", "1/24", "1/32", "1/64"};
-const char* kStartNames[kStarts] = {"now", "1/32", "1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars", "4 bars", "pattern end"};
-const char* kActionNames[EndPattern1] = {"repeat", "next", "previous", "first", "random", "stop"};
+const char* kStartNames[kStarts] = {"global", "now", "1/32", "1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars", "4 bars", "pattern end"};
 const char* kMultNames[7] = {"×1/8", "×1/4", "×1/2", "×1", "×2", "×4", "×8"};
 
-std::string action(int i) { return i < EndPattern1 ? kActionNames[i] : "pattern " + std::to_string(i - EndPattern1 + 1); }
 std::string pct(double v) { return std::to_string(int(std::lround(v * 100))) + "%"; }
 std::string fmt(const char* f, double v) {
 	char b[32];
@@ -22,8 +20,8 @@ int near(double v) { return int(std::lround(v)); }
 }
 
 const char* optName(Opt o) {
-	static const char* names[kOpts] = {"GRID", "STEPS", "START AT", "START FROM", "LOOP FROM", "LOOP TO", "LOOPS", "STEP CHANCE",
-		"END", "END CHANCE", "ALT", "MULT", "PITCH", "LENGTH", "OFFSET", "RATE"};
+	static const char* names[kOpts] = {"GRID", "STEPS", "START AT", "START FROM", "STEP CHANCE", "MULT", "PITCH", "LENGTH",
+		"OFFSET", "RATE"};
 	return names[int(o)];
 }
 
@@ -34,13 +32,7 @@ int optCount(const Pattern& p, Opt o) {
 		case Opt::Steps: return Pattern::kMaxSteps;
 		case Opt::StartAt: return kStarts;
 		case Opt::StartFrom: return 2;
-		case Opt::LoopFrom: return p.steps;
-		case Opt::LoopTo: return p.steps;
-		case Opt::Loops: return 17;
 		case Opt::StepChance: return 41;
-		case Opt::End:
-		case Opt::Alt: return kEndActions;
-		case Opt::EndChance: return 21;
 		case Opt::Mult: return 7;
 		case Opt::Pitch: return 49;
 		case Opt::Length: return 17;
@@ -57,13 +49,7 @@ int optIndex(const Pattern& p, Opt o) {
 		case Opt::Steps: return p.steps - 1;
 		case Opt::StartAt: return t.startAt;
 		case Opt::StartFrom: return t.continuePhase;
-		case Opt::LoopFrom: return t.loopFrom;
-		case Opt::LoopTo: return p.loopEnd();
-		case Opt::Loops: return t.loops;
 		case Opt::StepChance: return near(t.stepChance * 20);
-		case Opt::End: return t.endAction;
-		case Opt::EndChance: return near(t.endChance * 20);
-		case Opt::Alt: return t.altAction;
 		case Opt::Mult: return t.mult + 3;
 		case Opt::Pitch: return near(t.pitch) + 24;
 		case Opt::Length: return near(std::log2(t.length) * 4) + 8;
@@ -87,13 +73,7 @@ void setOptIndex(Pattern& p, Opt o, int i) {
 		case Opt::Steps: p.steps = i + 1; break;
 		case Opt::StartAt: t.startAt = i; break;
 		case Opt::StartFrom: t.continuePhase = i == 1; break;
-		case Opt::LoopFrom: t.loopFrom = i; if (t.loopTo >= 0 && t.loopTo < i) t.loopTo = i; break;
-		case Opt::LoopTo: t.loopTo = i; t.loopFrom = std::min(t.loopFrom, i); break;
-		case Opt::Loops: t.loops = i; break;
 		case Opt::StepChance: t.stepChance = i / 20.f; break;
-		case Opt::End: t.endAction = i; break;
-		case Opt::EndChance: t.endChance = i / 20.f; break;
-		case Opt::Alt: t.altAction = i; break;
 		case Opt::Mult: t.mult = i - 3; break;
 		case Opt::Pitch: t.pitch = float(i - 24); break;
 		case Opt::Length: t.length = std::exp2((i - 8) / 4.f); break;
@@ -110,13 +90,7 @@ std::string optLabel(const Pattern& p, Opt o, int i) {
 		case Opt::Steps: return std::to_string(i + 1);
 		case Opt::StartAt: return kStartNames[i];
 		case Opt::StartFrom: return i ? "continue" : "restart";
-		case Opt::LoopFrom: return std::to_string(i + 1);
-		case Opt::LoopTo: return i >= p.steps - 1 ? "end" : std::to_string(i + 1);
-		case Opt::Loops: return i ? std::to_string(i) + "×" : "forever";
-		case Opt::StepChance:
-		case Opt::EndChance: return pct(i / 20.0);
-		case Opt::End:
-		case Opt::Alt: return action(i);
+		case Opt::StepChance: return pct(i / 20.0);
 		case Opt::Mult: return kMultNames[i];
 		case Opt::Pitch: return i == 24 ? "0 st" : fmt("%+.0f st", i - 24);
 		case Opt::Length: return fmt("×%.2f", std::exp2((i - 8) / 4.0));

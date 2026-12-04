@@ -2,6 +2,11 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.19.1
+
+- **Simpler pattern options** (DESIGN §17.6): patterns loop forever. End actions (END, END CHANCE, ALT) and step loops (LOOP FROM, LOOP TO, LOOPS) are gone, and saved ones are ignored.
+- **START AT** has a new default, *global*, which follows the new right-click → **Transport → Start new patterns** (at the pattern end by default). Saved START AT choices keep their meaning.
+
 ## 2.18.1
 
 - Manual, README and DESIGN brought up to date for the slice-pattern sequencer, with new 48 HP previews (EDIT, PLAY and OPTS, dark and light).

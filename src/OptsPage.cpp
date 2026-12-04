@@ -11,7 +11,7 @@ namespace {
 // The OPTS tab (DESIGN §16.5), below the tab row: the shown pattern's settings in four columns, the operations
 // at the right, and the step strip of clip chance, ratchet rate and repeat along the bottom.
 constexpr float kTop = 53, kRowH = 16, kOpsW = 120, kStripT = 124, kStripRowH = 22, kStripX = 66;
-constexpr int kRows = 4;
+constexpr int kRows = 4, kCols = 3;
 constexpr double kDoubleClick = 0.35;  // s: a click opens its menu only once this passes without a second one
 
 enum class Op { CopyTo, Clear, Reverse, RotateLeft, RotateRight, Shuffle, kCount };
@@ -31,7 +31,7 @@ struct OptsPage : Page {
 	double menuAt = -1;  // when the pending setting menu was asked for, < 0 for none
 	bool secondClick = false;  // the press under way completed a double-click: its release opens no menu
 
-	static float colW(const DisplayContext& ctx) { return (ctx.area.size.x - 2 * kPad - kOpsW - 8) / 4; }
+	static float colW(const DisplayContext& ctx) { return (ctx.area.size.x - 2 * kPad - kOpsW - 8) / kCols; }
 	static math::Rect settingRect(const DisplayContext& ctx, int o) {
 		return math::Rect(Vec(kPad + colW(ctx) * float(o / kRows), kTop + kRowH * float(o % kRows)), Vec(colW(ctx) - 8, kRowH - 2));
 	}

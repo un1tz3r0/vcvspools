@@ -87,29 +87,17 @@ TEST_CASE("slices start unmuted with zero CV") {
 	CHECK(p.cvB == 0);
 }
 
-TEST_CASE("pattern options clamp, and end actions pick the next pattern") {
+TEST_CASE("pattern options clamp; START AT follows the global setting by default") {
 	Pattern p;
-	p.opt.loopFrom = 20;
-	p.opt.loopTo = 99;
 	p.opt.stepChance = 5;
 	p.clips[0].repeat = 40;
 	p.normalize();
-	CHECK(p.opt.loopFrom == 15);
-	CHECK(p.opt.loopTo == -1);
-	CHECK(p.loopEnd() == 15);
 	CHECK(p.opt.stepChance == 2);
 	CHECK(p.clips[0].repeat == kMaxRepeat);
 	CHECK_FALSE(p.isDefault());
 	CHECK(gridStepsPerBar(PatternOptions{}.grid) == 16);
 	CHECK(startBars(kStartPatternEnd) < 0);
 	CHECK(ratchetHits(4) == 6);
-
-	PatternBank bank;
-	CHECK(endTarget(bank, 7, EndNext, 0) == 0);
-	CHECK(endTarget(bank, 0, EndPrevious, 0) == 7);
-	CHECK(endTarget(bank, 3, EndStop, 0) == -1);
-	CHECK(endTarget(bank, 3, EndPattern1 + 5, 0) == 5);
-	bank[6].place(4, 1);
-	CHECK(endTarget(bank, 3, EndRandom, 0.99f) == 6);
-	CHECK(endTarget(bank, 6, EndRandom, 0.5f) != 6);
+	CHECK(resolveStart(PatternOptions{}.startAt, 7) == 7);
+	CHECK(resolveStart(kStartNow, 7) == kStartNow);
 }

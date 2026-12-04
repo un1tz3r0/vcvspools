@@ -22,11 +22,8 @@ TEST_CASE("every option round-trips through its index, and defaults match a new 
 			CHECK_FALSE(optLabel(q, opt, i).empty());
 		}
 	}
-	setOptIndex(p, Opt::LoopTo, 3);
-	setOptIndex(p, Opt::LoopFrom, 6);
-	CHECK(p.opt.loopTo == 6);
 	CHECK(optLabel(p, Opt::Length, 8) == "×1.00");
-	CHECK(optLabel(p, Opt::End, EndPattern1 + 2) == "pattern 3");
+	CHECK(optLabel(p, Opt::StartAt, kStartGlobal) == "global");
 }
 
 TEST_CASE("clip rows: chance, ratchet rate and repeat") {

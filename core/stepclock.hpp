@@ -13,7 +13,7 @@ inline double rateFactor(float octaves) { return std::exp2(std::clamp(double(oct
 
 inline double stepBeats(const Pattern& p, double beatsPerBar) { return beatsPerBar / gridStepsPerBar(p.opt.grid); }
 
-// Whether a pattern with start setting `startAt` (DESIGN §16.3) may begin now: at once, when pattern time
+// Whether a pattern with (resolved) start setting `startAt` (DESIGN §17.6) may begin now: at once, when pattern time
 // crossed a multiple of its start grid between `prev` and `now` (beats), or when the playing pattern ended.
 inline bool startDue(int startAt, double prev, double now, double beatsPerBar, bool patternEnd) {
 	const double bars = startBars(startAt);
@@ -24,8 +24,8 @@ inline bool startDue(int startAt, double prev, double now, double beatsPerBar, b
 }
 
 // Pattern step counter (DESIGN §15.3, §16.3). Advanced by pattern beats, so changing MULT, RATE or the grid
-// never jumps the step. Plays the step loop range `loops` times, then on to the end. OFFSET shifts where it
-// reads by up to one pattern cycle either way.
+// never jumps the step. Patterns loop forever (DESIGN §17.6). OFFSET shifts where it reads by up to one
+// pattern cycle either way.
 class PatternClock {
 public:
 	struct Out {
@@ -49,15 +49,8 @@ public:
 			const double was = pos;
 			pos += std::max(0.0, dBeat) / o.stepBeats;
 			o.edge = std::floor(pos) != std::floor(was);
-			const int from = std::clamp(p.opt.loopFrom, 0, steps - 1), back = std::clamp(p.loopEnd(), from, steps - 1) + 1;
-			if (was < back && pos >= back && (p.opt.loops == 0 || loopsDone + 1 < p.opt.loops)) {
-				pos -= back - from;
-				loopsDone++;
-				o.edge = true;
-			}
 			if (pos >= steps) {
 				pos = std::fmod(pos, double(steps));
-				loopsDone = 0;
 				o.end = o.edge = true;
 			}
 		}
@@ -73,7 +66,6 @@ public:
 	// Starts over at `steps` (fractional) into the pattern on the next sample.
 	void start(double steps = 0) {
 		pos = std::max(0.0, steps);
-		loopsDone = 0;
 		fresh = true;
 	}
 	double position() const { return pos; }  // steps, before OFFSET
@@ -81,7 +73,7 @@ public:
 private:
 	bool fresh = true;
 	double pos = 0;
-	int loopsDone = 0, last = -1;
+	int last = -1;
 };
 
 }

@@ -106,6 +106,7 @@ struct Spools : Module {
 	int editSlot = 0;                // slot shown and edited on the display (UI thread)
 	std::atomic<int> playSlot{0};    // slot the audio thread plays
 	std::atomic<int> queuedSlot{-1}; // slot to start at the next launch point
+	std::atomic<int> startAt{spools::kStartPatternEnd};  // global START (DESIGN §17.5); patterns set to "global" follow it
 	int lastKnobPattern = -1;        // audio thread
 	void queueSlot(int slot);        // UI: a pad click (DESIGN §15.4)
 	void queuePattern(int pattern);  // UI: a pattern button, for the edited slot
@@ -124,7 +125,6 @@ struct Spools : Module {
 	int heldSlice = -1;                    // last slice the main voice played: SLICE and CV A/B hold it
 	float internalDelay = -1;              // seconds until a pattern step triggers, while INDEX is patched
 	bool patternEnded = false;
-	bool stopped = false;                  // an end action stopped the pattern; RESET or a new pattern restarts it
 	double restartBeats = -1;              // >= 0: start the pattern this far in (beats) on the next sample
 	double startElapsed = 0;               // pattern beats into the clip at a mid-clip start
 	dsp::SchmittTrigger gateTrigger;

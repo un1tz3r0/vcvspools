@@ -24,13 +24,6 @@ void Pattern::normalize(int slices) {
 	PatternOptions& o = opt;
 	o.grid = std::clamp(o.grid, 0, kGrids - 1);
 	o.startAt = std::clamp(o.startAt, 0, kStarts - 1);
-	o.loopFrom = std::clamp(o.loopFrom, 0, steps - 1);
-	if (o.loopTo >= steps - 1) o.loopTo = -1;
-	if (o.loopTo >= 0) o.loopTo = std::max(o.loopTo, o.loopFrom);
-	o.loops = std::clamp(o.loops, 0, 16);
-	o.endAction = std::clamp(o.endAction, 0, kEndActions - 1);
-	o.altAction = std::clamp(o.altAction, 0, kEndActions - 1);
-	o.endChance = std::clamp(o.endChance, 0.f, 1.f);
 	o.stepChance = std::clamp(o.stepChance, 0.f, 2.f);
 	o.pitch = std::clamp(o.pitch, -24.f, 24.f);
 	o.length = std::clamp(o.length, kMinLength, kMaxLength);
@@ -75,26 +68,6 @@ const Clip& Pattern::clipAt(int step) const {
 
 int Pattern::gapAfter(size_t i) const {
 	return (i + 1 < clips.size() ? clips[i + 1].step : steps) - clips[i].step;
-}
-
-int endTarget(const PatternBank& bank, int current, int action, float r) {
-	switch (action) {
-		case EndRepeat: return current;
-		case EndNext: return (current + 1) % kPatterns;
-		case EndPrevious: return (current + kPatterns - 1) % kPatterns;
-		case EndFirst: return 0;
-		case EndStop: return -1;
-		case EndRandom: {
-			std::vector<int> pick;
-			for (int i = 0; i < kPatterns; i++)
-				if (i != current && !bank[size_t(i)].isDefault()) pick.push_back(i);
-			if (pick.empty())
-				for (int i = 0; i < kPatterns; i++)
-					if (i != current) pick.push_back(i);
-			return pick[std::min(pick.size() - 1, size_t(std::max(0.f, r) * float(pick.size())))];
-		}
-		default: return std::clamp(action - EndPattern1, 0, kPatterns - 1);
-	}
 }
 
 void carryPatterns(const Loop& from, Loop& to) {

@@ -443,6 +443,7 @@ void Spools::commitEdit(std::shared_ptr<const Loop> before, std::shared_ptr<cons
 void Spools::onReset(const ResetEvent& e) {
 	Module::onReset(e);
 	internalBpm = 120;
+	startAt = kStartPatternEnd;
 	tempoSet = false;
 	ppqn = 1;
 	eco = false;
@@ -511,7 +512,6 @@ void Spools::process(const ProcessArgs& args) {
 	const double beatsPerBar = l ? 4.0 * l->meterNum / std::max(1, l->meterDen) : 4.0;
 	const float offset = clamp(params[OFFSET_PARAM].getValue() + inputs[OFFSET_INPUT].getVoltage() * 0.2f + pat->opt.offset, -1.f, 1.f);
 	if (reset) {
-		stopped = false;
 		restartBeats = 0;
 		patternBeat = 0;
 	}
@@ -532,12 +532,11 @@ void Spools::process(const ProcessArgs& args) {
 		Slot& ns = slots[q];
 		const int incoming = ns.queuedPattern >= 0 ? ns.queuedPattern.load() : ns.pattern.load();
 		const int opts = ns.starts[clamp(incoming, 0, kPatterns - 1)];
-		if (reset || startDue(opts & 0xff, prevPatternBeat, patternBeat, beatsPerBar, st.end)) {
+		if (reset || startDue(resolveStart(opts & 0xff, startAt), prevPatternBeat, patternBeat, beatsPerBar, st.end)) {
 			ns.pattern = incoming;
 			ns.queuedPattern = -1;
 			playSlot = q;
 			queuedSlot = -1;
-			stopped = false;
 			restartBeats = reset ? 0 : carried(opts >> 8);  // the new slot's loop arrives on the next sample
 			l = nullptr;
 			slotSwitch = true;
@@ -545,24 +544,10 @@ void Spools::process(const ProcessArgs& args) {
 	}
 	if (!slotSwitch && ps.queuedPattern >= 0) {
 		const Pattern& next = patternOf(ps.queuedPattern);
-		if (reset || !l || startDue(next.opt.startAt, prevPatternBeat, patternBeat, beatsPerBar, st.end)) {
+		if (reset || !l || startDue(resolveStart(next.opt.startAt, startAt), prevPatternBeat, patternBeat, beatsPerBar, st.end)) {
 			restartBeats = reset ? 0 : carried(next.opt.continuePhase);
 			ps.pattern = ps.queuedPattern.load();
 			ps.queuedPattern = -1;
-			stopped = false;
-		}
-	}
-	else if (st.end && l && !stopped) {  // end actions (DESIGN §16.3)
-		const int action = random::uniform() < pat->opt.endChance ? pat->opt.endAction : pat->opt.altAction;
-		const int target = endTarget(l->patterns, ps.pattern, action, random::uniform());
-		if (target < 0) {
-			stopped = true;
-			patternVoices.reset();
-			ratchet.cancel();
-		}
-		else if (target != ps.pattern) {
-			restartBeats = carried(patternOf(target).opt.continuePhase);
-			ps.pattern = target;
 		}
 	}
 	if (l && restartBeats >= 0) {  // a pattern switch inside the slot starts on this very sample
@@ -584,7 +569,7 @@ void Spools::process(const ProcessArgs& args) {
 	}
 	const PatternOptions& po = pat->opt;
 	bool stepTrig = false;
-	if (st.edge && !stopped) {  // a clip on this step fires by its chance; a fresh start also picks up the clip under it
+	if (st.edge) {  // a clip on this step fires by its chance; a fresh start also picks up the clip under it
 		const Clip& c = pat->clipAt(st.step);
 		if (c.step == st.step ? random::uniform() < c.chance * po.stepChance : st.start) {
 			internalSlice = c.slice;
@@ -794,6 +779,7 @@ json_t* Spools::dataToJson() {
 	json_object_set_new(root, "barBeats", json_real(barBeats));
 	json_object_set_new(root, "tail", json_integer(tailMode));
 	json_object_set_new(root, "internalBpm", json_real(internalBpm));
+	json_object_set_new(root, "startAt", json_integer(startAt));
 	json_object_set_new(root, "accent", json_integer(accent));
 	json_object_set_new(root, "folderEnd", json_integer(folderEnd));
 	if (!browseRoot.empty()) json_object_set_new(root, "browseRoot", json_string(browseRoot.c_str()));
@@ -836,9 +822,8 @@ json_t* patternsToJson(const PatternBank& bank) {
 			json_array_append_new(clips, json_pack("[iififi]", c.step, c.slice, double(c.length), double(c.chance), c.rate, c.repeat));
 		json_object_set_new(jp, "clips", clips);
 		const PatternOptions& o = p.opt;
-		json_object_set_new(jp, "opt", json_pack("{si si sb si si si si si sf sf sf sf sf sf si}", "grid", o.grid, "startAt", o.startAt,
-			"continue", o.continuePhase, "loopFrom", o.loopFrom, "loopTo", o.loopTo, "loops", o.loops, "end", o.endAction,
-			"alt", o.altAction, "endChance", double(o.endChance), "stepChance", double(o.stepChance), "pitch", double(o.pitch),
+		json_object_set_new(jp, "opt", json_pack("{si si sb sf sf sf sf sf si}", "grid", o.grid, "start", o.startAt,
+			"continue", o.continuePhase, "stepChance", double(o.stepChance), "pitch", double(o.pitch),
 			"length", double(o.length), "offset", double(o.offset), "rate", double(o.rate), "mult", o.mult));
 		json_array_append_new(a, jp);
 	}
@@ -872,14 +857,8 @@ void patternsFromJson(json_t* j, PatternBank& bank) {
 			auto num = [&](const char* key, float def) { json_t* x = json_object_get(jo, key); return x ? float(json_number_value(x)) : def; };
 			auto integer = [&](const char* key, int def) { json_t* x = json_object_get(jo, key); return x ? int(json_integer_value(x)) : def; };
 			o.grid = integer("grid", o.grid);
-			o.startAt = integer("startAt", o.startAt);
+			o.startAt = integer("start", integer("startAt", kStartGlobal - 1) + 1);  // 2.17–2.18 had no "global" at 0
 			o.continuePhase = json_is_true(json_object_get(jo, "continue"));
-			o.loopFrom = integer("loopFrom", o.loopFrom);
-			o.loopTo = integer("loopTo", o.loopTo);
-			o.loops = integer("loops", o.loops);
-			o.endAction = integer("end", o.endAction);
-			o.altAction = integer("alt", o.altAction);
-			o.endChance = num("endChance", o.endChance);
 			o.stepChance = num("stepChance", o.stepChance);
 			o.pitch = num("pitch", o.pitch);
 			o.length = num("length", o.length);
@@ -986,6 +965,7 @@ void Spools::dataFromJson(json_t* root) {
 	}
 	// Before 2.17 RATE was the tempo in BPM; it becomes the internal tempo and RATE goes to ×1.
 	if (json_t* x = json_object_get(root, "internalBpm")) internalBpm = clamp(float(json_number_value(x)), 20.f, 400.f);
+	if (json_t* x = json_object_get(root, "startAt")) startAt = clamp(int(json_integer_value(x)), kStartNow, kStartPatternEnd);
 	else if (legacyRateBpm > 0) {
 		internalBpm = clamp(legacyRateBpm, 20.f, 400.f);
 		params[RATE_PARAM].setValue(0.f);

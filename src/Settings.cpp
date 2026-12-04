@@ -47,6 +47,9 @@ std::vector<Setting> moduleSettings(Spools* m) {
 	s.push_back(choice<float>("Slicing", "Grid snap", pct, frac,
 		[=] { return m->slicing.snap; }, [=](float v) { m->slicing.snap = v; reslice(); }));
 
+	s.push_back(choice<int>("Transport", "Start new patterns", {"Now", "1/32 bar", "1/16 bar", "1/8 bar", "1/4 bar", "1/2 bar", "Next bar",
+		"Next 2 bars", "Next 4 bars", "At the pattern end"}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
+		[=] { return m->startAt.load(); }, [=](int v) { m->startAt = v; }));
 	s.push_back(choice<int>("Transport", "Clock", {"1 PPQN", "2 PPQN", "4 PPQN", "8 PPQN", "24 PPQN", "48 PPQN", "96 PPQN"},
 		{1, 2, 4, 8, 24, 48, 96}, [=] { return m->ppqn.load(); }, [=](int v) { m->ppqn = v; }));
 	std::vector<std::string> bars = {"From loop"};
