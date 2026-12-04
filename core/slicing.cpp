@@ -71,7 +71,7 @@ std::shared_ptr<Loop> autoSlice(const Loop& old, const SliceSettings& s, bool de
 	loop->meterDen = old.meterDen;
 	loop->onsets = env;
 	loop->sliced = SliceSource::Auto;
-	carryPatterns(old, *loop);
+	// re-slicing starts the patterns over (DESIGN §17.2); resetPatterns ran in makeLoop
 	return loop;
 }
 

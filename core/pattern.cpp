@@ -1,5 +1,6 @@
 #include "pattern.hpp"
 #include <algorithm>
+#include <cmath>
 #include "edit.hpp"
 #include "loop.hpp"
 
@@ -70,6 +71,14 @@ int Pattern::gapAfter(size_t i) const {
 	return (i + 1 < clips.size() ? clips[i + 1].step : steps) - clips[i].step;
 }
 
+Pattern blankPattern(const Loop& loop) {
+	Pattern p;
+	p.steps = std::clamp(int(std::lround(loop.beats() * 4)), 1, Pattern::kMaxSteps);
+	return p;
+}
+
+void resetPatterns(Loop& loop) { loop.patterns.fill(blankPattern(loop)); }
+
 void carryPatterns(const Loop& from, Loop& to) {
 	to.patterns = from.patterns;
 	const size_t lo = to.crop.start, hi = to.crop.end;
@@ -80,6 +89,7 @@ void carryPatterns(const Loop& from, Loop& to) {
 			c.slice = f < lo || f >= hi ? -1 : int(sliceAt(to, f - lo));
 		}
 		p.normalize(int(to.slices.size()));
+		if (p.isDefault()) p.steps = blankPattern(to).steps;  // empty patterns follow the loop's length
 	}
 }
 

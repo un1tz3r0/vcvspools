@@ -64,8 +64,8 @@ struct Pattern {
 	PatternOptions opt;
 
 	bool operator==(const Pattern& o) const { return steps == o.steps && clips == o.clips && opt == o.opt; }
-	// The untouched pattern: slice 1 on step 1, so the loop plays straight through.
-	bool isDefault() const { return *this == Pattern{}; }
+	// An empty pattern: slice 1 on step 1 with default options, so the loop plays straight through, at any length.
+	bool isDefault() const { return clips == Pattern{}.clips && opt == PatternOptions{}; }
 
 	// Sorts, keeps the last clip given for each step, clamps values and restores step 0. `slices` > 0 also
 	// drops clips whose slice no longer exists.
@@ -82,6 +82,11 @@ struct Pattern {
 
 constexpr int kPatterns = 8;
 using PatternBank = std::array<Pattern, kPatterns>;
+
+// An empty pattern as long as the loop, in 1/16 steps (DESIGN §17.2).
+Pattern blankPattern(const Loop& loop);
+// Every pattern of `loop` back to blankPattern(): what re-slicing does.
+void resetPatterns(Loop& loop);
 
 // After a slice-map edit, points clips of `to.patterns` (copied from `from`) at the slice of `to` that holds
 // the source frame where their old slice started. Clips that fall outside `to`'s crop are dropped.

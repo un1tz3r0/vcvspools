@@ -68,6 +68,8 @@ std::vector<Setting> moduleSettings(Spools* m) {
 
 	s.push_back({"Engine", "Quality", {"Best", "Eco"}, [=] { return size_t(m->eco.load()); }, [=](size_t i) { m->eco = i == 1; }});
 	s.push_back({"Engine", "Embed audio", {"Off", "On"}, [=] { return size_t(m->embedAudio.load()); }, [=](size_t i) { m->embedAudio = i == 1; }});
+	s.push_back({"Browsing", "Patterns in sidecar files", {"Off", "On"}, [=] { return size_t(m->sidecarPatterns.load()); },
+		[=](size_t i) { m->sidecarPatterns = i == 1; }});
 	s.push_back({"Engine", "Write sidecar files", {"Off", "On"}, [=] { return size_t(m->writeSidecars.load()); }, [=](size_t i) { m->writeSidecars = i == 1; }});
 	return s;
 }

@@ -136,6 +136,7 @@ std::shared_ptr<Loop> makeLoop(std::shared_ptr<const Audio> source, Range crop, 
 	auto mips = std::make_shared<WaveformMips>();
 	mips->build(*audio);
 	loop->mips = mips;
+	resetPatterns(*loop);
 	return loop;
 }
 
@@ -211,7 +212,7 @@ std::shared_ptr<Loop> sliceEvenly(const Loop& old, size_t count) {
 	loop->meterNum = old.meterNum;
 	loop->meterDen = old.meterDen;
 	loop->onsets = old.onsets;  // same crop, same analysis
-	carryPatterns(old, *loop);
+	// re-slicing starts the patterns over (DESIGN §17.2); resetPatterns ran in makeLoop
 	return loop;
 }
 

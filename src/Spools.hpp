@@ -28,6 +28,7 @@ struct SavedLoop {
 	size_t regionStart = 0, regionEnd = 0;
 	int sliced = -1;  // spools::SliceSource, or -1 when the patch predates 2.13
 	spools::PatternBank patterns;
+	bool hasPatterns = false;  // the JSON held patterns
 };
 
 // One of the eight loop slots (DESIGN §15.4): a loop with its slices and patterns, and its file bookkeeping.
@@ -148,6 +149,7 @@ struct Spools : Module {
 	std::atomic<bool> eco{false};
 	std::atomic<bool> embedAudio{true};
 	std::atomic<bool> writeSidecars{true};
+	std::atomic<bool> sidecarPatterns{true};  // patterns travel in sidecar files (DESIGN §17.2)
 	std::atomic<bool> retriggerPerNote{false};
 	std::atomic<float> loopXfade{0.01f};  // seconds
 	std::atomic<float> transientPreserve{1}, stretchTail{1};  // Stretch tail, 0..1

@@ -128,13 +128,13 @@ Right-click → **Loop tempo** sets the loop's own tempo, which fixes where each
 
 ## Auto-slice
 
-Right-click → **Slicing → Slice on load** picks how plain audio is cut when it loads: *Off* (one slice), *Auto* (at each detected hit) or a 1/4 … 1/32 grid. Changing it re-slices the loaded loop, REX and Acidized files included, as one undo step. Right-click → **Slicing** has **Sensitivity** (higher finds quieter hits), **Grid snap** (moves each hit toward its nearest grid line) and **Re-slice now**, which applies the current settings to the loaded loop, REX and Acidized files included. Re-slicing resets per-slice settings.
+Right-click → **Slicing → Slice on load** picks how plain audio is cut when it loads: *Off* (one slice), *Auto* (at each detected hit) or a 1/4 … 1/32 grid. Changing it re-slices the loaded loop, REX and Acidized files included, as one undo step. Right-click → **Slicing** has **Sensitivity** (higher finds quieter hits), **Grid snap** (moves each hit toward its nearest grid line) and **Re-slice now**, which applies the current settings to the loaded loop, REX and Acidized files included. Re-slicing resets per-slice settings, and replaces every pattern of the loop with an empty one: one clip of slice 1 at step 1, as many steps as the loop is long at 1/16 (up to 64). Moving, adding or removing single slices keeps the patterns.
 
 ## Sidecar files
 
 Spools keeps a loop's slices in a small file next to it, named after the audio with `.spools.json` added (`amen.wav.spools.json`). It holds the slice points, per-slice settings, tempo, crop and region, from 2.14.6 the loop's eight patterns, and from 2.17.2 their options, chances and ratchets, so your chops follow the file into other patches. Older sidecars still load. It is written a second after a loop is auto-sliced or its slices are edited (undo included), and the next time that loop loads, from any patch, its slices come from there first. If the audio file has changed since, the sidecar is ignored.
 
-If the folder can't be written to, the header shows **RO** and nothing is saved there; the patch still keeps everything. Right-click → **Engine** → **Write sidecar files** turns writing off.
+If the folder can't be written to, the header shows **RO** and nothing is saved there; the patch still keeps everything. Right-click → **Engine** → **Write sidecar files** turns writing off. Right-click → **Browsing → Patterns in sidecar files** (on by default) decides whether the eight patterns travel with the loop: turned off, sidecars are written without patterns, and patterns already in them are ignored when a loop loads. The patch keeps its own patterns either way.
 
 ## Inputs
 

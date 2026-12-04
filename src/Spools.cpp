@@ -143,8 +143,10 @@ static std::shared_ptr<Loop> applySaved(const Loop& l, const SavedLoop& saved, b
 	r->meterNum = saved.meterNum;
 	r->meterDen = saved.meterDen;
 	for (size_t i = 0; i < r->slices.size() && i < saved.slices.size(); i++) r->slices[i].p = saved.slices[i].p;
-	r->patterns = saved.patterns;
-	for (auto& p : r->patterns) p.normalize(int(r->slices.size()));
+	if (saved.hasPatterns) {
+		r->patterns = saved.patterns;
+		for (auto& p : r->patterns) p.normalize(int(r->slices.size()));
+	}
 	r->regionStart = std::min(saved.regionStart, r->slices.size() - 1);
 	r->regionEnd = std::min(std::max(saved.regionEnd, r->regionStart), r->slices.size() - 1);
 	r->sliced = sliced;
@@ -180,6 +182,7 @@ void Spools::load(const std::string& path, std::shared_ptr<SavedLoop> saved, int
 		else if (l) {
 			auto side = readSidecar(path);
 			if (side && side->crop.end > l->source->frames) side = nullptr;
+			if (side && !sidecarPatterns) side->hasPatterns = false;
 			switch (sliceSource(bool(side), l->origin, autoSlicing)) {
 				case SliceSource::Sidecar: l = applySaved(*l, *side, false, SliceSource::Sidecar); break;
 				case SliceSource::File: if (!l->spls.empty()) applySpls(*l); break;  // a file Spools saved: its slice settings
@@ -189,7 +192,7 @@ void Spools::load(const std::string& path, std::shared_ptr<SavedLoop> saved, int
 		}
 		if (l) {
 			if (fromEmbed) l->sourcePath = path;
-			std::string text = compactJson(loopToJson(*l, true));
+			std::string text = compactJson(loopToJson(*l, sidecarPatterns));
 			// A fresh auto-slice is written out at once; anything else only once it is edited.
 			if (l->sliced == SliceSource::Auto && !saved) writeSidecar(st, path, text);
 			{
@@ -291,7 +294,7 @@ void Spools::syncSidecar() {
 		}
 		if (!s.sidecarDue || now < s.sidecarDue) continue;
 		s.sidecarDue = 0;
-		std::string text = compactJson(loopToJson(*l, true));
+		std::string text = compactJson(loopToJson(*l, sidecarPatterns));
 		{
 			std::lock_guard<std::mutex> lock(statusMutex);
 			if (text == s.sidecarText) continue;
@@ -460,6 +463,7 @@ void Spools::onReset(const ResetEvent& e) {
 	eco = false;
 	embedAudio = true;
 	writeSidecars = true;
+	sidecarPatterns = true;
 	retriggerPerNote = false;
 	loopXfade = 0.01f;
 	transientPreserve = 1;
@@ -783,6 +787,7 @@ json_t* Spools::dataToJson() {
 	json_object_set_new(root, "eco", json_boolean(eco));
 	json_object_set_new(root, "embedAudio", json_boolean(embedAudio));
 	json_object_set_new(root, "writeSidecars", json_boolean(writeSidecars));
+	json_object_set_new(root, "sidecarPatterns", json_boolean(sidecarPatterns));
 	json_object_set_new(root, "retriggerPerNote", json_boolean(retriggerPerNote));
 	json_object_set_new(root, "loopXfade", json_real(loopXfade));
 	json_object_set_new(root, "transientPreserve", json_real(transientPreserve));
@@ -925,6 +930,7 @@ std::shared_ptr<SavedLoop> savedLoopFromJson(json_t* j) {
 		sliceParamsFromJson(js, s.p);
 		saved->slices.push_back(s);
 	}
+	saved->hasPatterns = json_object_get(j, "patterns") != nullptr;
 	patternsFromJson(json_object_get(j, "patterns"), saved->patterns);
 	return saved;
 }
@@ -934,6 +940,7 @@ void Spools::dataFromJson(json_t* root) {
 	if (json_t* x = json_object_get(root, "eco")) eco = json_is_true(x);
 	if (json_t* x = json_object_get(root, "embedAudio")) embedAudio = json_is_true(x);
 	if (json_t* x = json_object_get(root, "writeSidecars")) writeSidecars = json_is_true(x);
+	if (json_t* x = json_object_get(root, "sidecarPatterns")) sidecarPatterns = json_is_true(x);
 	if (json_t* x = json_object_get(root, "retriggerPerNote")) retriggerPerNote = json_is_true(x);
 	if (json_t* x = json_object_get(root, "loopXfade")) loopXfade = float(json_number_value(x));
 	if (json_t* x = json_object_get(root, "transientPreserve")) transientPreserve = float(json_number_value(x));
