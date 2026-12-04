@@ -4,7 +4,7 @@ Spools is a VCV Rack 2 slice-pattern sequencer for big drum-loop collections.
 It is in development; [CHANGELOG.md](CHANGELOG.md) lists what each release
 adds. Licensed GPL-3.0-or-later.
 
-![Spools panel, dark theme](docs/images/s16-dark-edit.png)
+![Spools panel, dark theme](docs/images/s17-dark-edit.png)
 
 Load a loop and it is sliced; arrange the slices on a step grid and it plays
 them in time with your clock, in the spirit of Reason's Dr. Octo Rex.

@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.19.7
+
+- Manual, README and previews brought up to date for DESIGN §17: SLOT buttons, the PLAY grid with START, the selected clip's loop region and the shorter OPTS tab.
+
 ## 2.19.6
 
 - **PLAY grid** (DESIGN §17.5): PLAY mode shows all 64 slot × pattern cells with previews of what each plays, the playing cell with its playhead and queued cells flashing. Clicking a cell queues it; clicking an empty slot's name loads a file. The slot pads are gone.
