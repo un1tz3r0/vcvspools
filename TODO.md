@@ -111,6 +111,6 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
   - [x] 2.19.2 One current slot: SLOT 1–8 buttons above PAT 1–8, click shows and queues; slot pads removed
   - [x] 2.19.3 Patterns follow the loop: sidecar pattern toggle; re-slicing resets non-empty patterns; empty pattern = loop length in steps
   - [x] 2.19.4 Queued SLOT, PAT and grid cells flash until they start
-  - [ ] 2.19.5 The selected clip outlines and tints its region of the loop
+  - [x] 2.19.5 The selected clip outlines and tints its region of the loop
   - [ ] 2.19.6 PLAY grid: 8 × 8 slot-pattern cells with previews, playhead and queueing; global START in the tab row
   - [ ] 2.19.7 Manual, README and previews for §17

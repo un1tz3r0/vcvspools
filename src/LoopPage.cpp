@@ -97,6 +97,7 @@ struct LoopPage : Page {
 	Vec pressPos;
 	bool ghost = false, ghostDelete = false;
 	int ghostStep = 0, ghostSlice = 0;
+	int selSlot = -1, selPattern = -1, selStep = -1;  // the selected clip (DESIGN §17.4)
 	float nameRight = 0;  // right edge of the file name and its dropdown arrow, as last drawn
 	math::Rect loadButton;  // as last drawn; empty when there was no room
 	std::unique_ptr<Page> opts = makeOptsPage();
@@ -278,6 +279,24 @@ struct LoopPage : Page {
 
 	static Pattern shown(Spools* m, const Loop& l) { return l.patterns[size_t(m->shownPattern())]; }
 
+	static double framesPerStep(const Loop& l, const Pattern& p) {
+		const double stepBeats = double(l.meterNum * 4 / std::max(1, l.meterDen)) / gridStepsPerBar(p.opt.grid);
+		return stepBeats * 60.0 / l.bpm * l.audio->sampleRate;
+	}
+
+	void selectClip(Spools* m, int step) {
+		selSlot = m->editSlot;
+		selPattern = m->shownPattern();
+		selStep = step;
+	}
+	// The index of the selected clip in the shown pattern, or -1 when it is gone or another pattern is shown.
+	int selectedClip(Spools* m, const Pattern& p) const {
+		if (selStep < 0 || selSlot != m->editSlot || selPattern != m->shownPattern()) return -1;
+		for (size_t k = 0; k < p.clips.size(); k++)
+			if (p.clips[k].step == selStep) return int(k);
+		return -1;
+	}
+
 	// The clip whose span covers `step`, as its index, or -1 before the first.
 	static int clipIndexAt(const Pattern& p, int step) {
 		int k = -1;
@@ -357,8 +376,10 @@ struct LoopPage : Page {
 				return true;
 			}
 			const int k = clipIndexAt(p, st.at(pos.x));
+			selStep = -1;
 			if (k < 0 || st.at(pos.x) >= p.steps) return true;
 			const Clip c = p.clips[size_t(k)];
+			selectClip(m, c.step);
 			clipStep = c.step;
 			clipLength = c.length;
 			clipMode = 0;
@@ -369,6 +390,7 @@ struct LoopPage : Page {
 		if (pos.x < g.x0) return true;  // the gutter
 		auto& sel = m->selected();
 		const size_t at = sliceAt(l, size_t(g.frame(pos.x)));
+		if (pos.y >= g.top && pos.y < g.bottom) selStep = -1;
 
 		if (pos.y >= kStripT && pos.y < kStripB) {  // the strip: vertical drag edits the tab's value
 			stripSlices = editTargets(m, at);
@@ -476,6 +498,7 @@ struct LoopPage : Page {
 					ghostStep = clamp(clipStep + int(std::round(d.x / stepW)), 0, base.steps - 1);
 					if (ghostDelete) p.remove(clipStep);
 					else p.move(clipStep, ghostStep);
+					selStep = ghostDelete ? -1 : ghostStep;
 				}
 				dragResult = setPattern(l, m->shownPattern(), p);
 				break;
@@ -717,15 +740,15 @@ struct LoopPage : Page {
 		for (int s = 0; s <= st.shown; s++) ctx.fillRect(std::round(st.x(s)), st.top, 1, st.bottom - st.top, s % perBeat ? kGrid : withAlpha(kEdge, 0.6f));
 		if (p.steps < st.shown) ctx.fillRect(st.x(p.steps), st.top, st.x1 - st.x(p.steps), st.bottom - st.top, withAlpha(kBg, 0.6f));
 
-		const double stepBeats = double(l.meterNum * 4 / std::max(1, l.meterDen)) / perBar;
-		const double framesPerStep = stepBeats * 60.0 / l.bpm * l.audio->sampleRate, frames = double(l.audio->frames);
+		const double perStep = framesPerStep(l, p), frames = double(l.audio->frames);
+		const int sel = selectedClip(m, p);
 		const float wTop = st.top + 13, mid = (wTop + st.bottom - 2) / 2, amp = (st.bottom - 2 - wTop) / 2;
 		for (size_t k = 0; k < p.clips.size(); k++) {
 			const Clip& c = p.clips[k];
 			const int gap = p.gapAfter(k);
 			const float xa = st.x(c.step), xb = st.x(c.step + gap);
 			if (size_t(c.slice) >= l.slices.size()) continue;
-			const double from = double(l.slices[size_t(c.slice)].start), span = gap * framesPerStep;
+			const double from = double(l.slices[size_t(c.slice)].start), span = gap * perStep;
 			size_t si = size_t(c.slice);
 			for (float x = xa + 2; x < xb - 2; x += 1.f) {
 				const double f = std::fmod(from + double(x - xa - 2) / double(xb - xa - 4) * span, frames);
@@ -736,8 +759,8 @@ struct LoopPage : Page {
 			}
 			nvgBeginPath(vg);
 			nvgRoundedRect(vg, xa + 1, st.top + 1, xb - xa - 2, st.bottom - st.top - 2, 2);
-			nvgStrokeColor(vg, kEdge);
-			nvgStrokeWidth(vg, 1.3f);
+			nvgStrokeColor(vg, int(k) == sel ? kText : kEdge);
+			nvgStrokeWidth(vg, int(k) == sel ? 2.f : 1.3f);
 			nvgStroke(vg);
 			std::string label = string::f("S%d", c.slice + 1);
 			if (c.length != 1) label += string::f(" ×%g", double(c.length));
@@ -957,6 +980,32 @@ struct LoopPage : Page {
 		}
 	}
 
+	// The stretch of loop the selected clip plays (DESIGN §17.4): from its slice for its span of steps, wrapping
+	// round the loop's end, tinted and outlined in the second accent and labelled with its steps.
+	void drawClipRegion(const DisplayContext& ctx, const Geometry& g) {
+		const Loop& l = *ctx.loop;
+		const Pattern& p = l.patterns[size_t(ctx.module->shownPattern())];
+		const int k = selectedClip(ctx.module, p);
+		if (k < 0 || size_t(p.clips[size_t(k)].slice) >= l.slices.size()) return;
+		const Clip& c = p.clips[size_t(k)];
+		const int gap = p.gapAfter(size_t(k));
+		const double frames = double(l.audio->frames), from = double(l.slices[size_t(c.slice)].start);
+		const double to = from + std::min(frames, gap * framesPerStep(l, p));
+		const auto region = [&](double a, double b) {
+			const float xa = g.x(a), xb = g.x(b);
+			ctx.fillRect(xa, g.top, xb - xa, g.bottom - g.top, withAlpha(kAlt, 0.16f));
+			nvgBeginPath(ctx.vg);
+			nvgRect(ctx.vg, xa + 0.75f, g.top + 0.75f, xb - xa - 1.5f, g.bottom - g.top - 1.5f);
+			nvgStrokeColor(ctx.vg, kAlt);
+			nvgStrokeWidth(ctx.vg, 1.5f);
+			nvgStroke(ctx.vg);
+		};
+		region(from, std::min(to, frames));
+		if (to > frames) region(0, to - frames);
+		const std::string label = gap > 1 ? string::f("STEP %d-%d", c.step + 1, c.step + gap) : string::f("STEP %d", c.step + 1);
+		ctx.text(g.x(from) + 4, g.bottom - 5, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE, 11, kAlt, label);
+	}
+
 	void drawLane(const DisplayContext& ctx) {
 		NVGcontext* vg = ctx.vg;
 		Spools* module = ctx.module;
@@ -1059,6 +1108,8 @@ struct LoopPage : Page {
 			nvgStroke(vg);
 			for (float lx : {la, lb}) ctx.fillRect(lx - 3, bottom - kHandleBand, 6, 6, kAlt);
 		}
+
+		drawClipRegion(ctx, g);
 
 		// Playheads.
 		for (int c = 0; c < module->activeChannels; c++) {

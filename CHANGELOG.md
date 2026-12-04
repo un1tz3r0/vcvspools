@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.19.5
+
+- **Selected clip** (DESIGN §17.4): clicking a clip outlines it in white, and the LOOP lane outlines and tints the region of the loop it plays, labelled STEP a-b.
+
 ## 2.19.4
 
 - **Queued SLOT and PAT buttons flash** (DESIGN §17.3) at 2 Hz until their start point, then stay lit; the one still playing keeps its second-accent outline until then.
