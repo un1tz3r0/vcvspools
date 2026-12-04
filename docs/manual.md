@@ -71,7 +71,7 @@ Below the strip, a step ruler and the **PATTERN** lane show the pattern being ed
 
 ![PLAY mode](images/s16-dark-play.png)
 
-The **EDIT / PLAY** switch at the left of the tab row swaps the ruler and PATTERN lane for eight **slot pads** in two rows of four. Each pad shows its slot number, file name and the whole loop in miniature. The playing pad is outlined with ▶ and shows its playhead; a pad waiting for its launch point has a dashed outline and NEXT; an empty pad says *empty*. Click a pad to queue that slot (it starts at its pattern's **Start at** point, see below) and to open it for editing above; the edited slot is underlined. With an empty slot open, click the display to load a file into it.
+The **EDIT / PLAY** switch at the left of the tab row swaps the LOOP lane, strip and PATTERN lane for the **PLAY grid**: a row for each slot (number and file name at the left) and a column for each pattern. Each cell shows what that pattern plays in miniature; an empty pattern is a dot and an empty slot's row is blank. The playing cell is outlined in the accent with its playhead, and a queued cell flashes until its start point comes. Click a cell to queue that slot and pattern; click an empty slot's name to load a file into it, or a filled one's to queue the slot. The slot shown above (SLOT 1–8) is marked at the left of its row. In PLAY mode the slice tabs give way to **START**, the global quantize for new patterns and slots: NOW, 1/16 bar, 1/4 bar, BAR, 2 BARS, 4 BARS or END (the pattern end, the default). It is the same setting as right-click → **Transport → Start new patterns**, which also offers 1/32, 1/8 and 1/2 bar.
 
 ## Playing patterns
 
@@ -91,7 +91,7 @@ From 2.14 Spools is a slice-pattern sequencer (DESIGN §15). Playback always run
 Each pattern has its own options (DESIGN §16.3), set on the **OPTS** tab. The defaults play as before.
 
 - **Grid**: the step size, 1 bar, 1/2, 1/4, 1/8, 1/12, 1/16 (default), 1/24, 1/32 or 1/64.
-- **Start at**: when the pattern starts after a switch to it, from the Pattern knob, SLT/PAT or a pad: *global* (default) follows right-click → **Transport → Start new patterns** (at the pattern end unless you change it); otherwise *now*, on the next 1/32, 1/16, 1/8, 1/4 or 1/2 bar, on the next 1, 2 or 4 bars, or at the *pattern end*. The incoming pattern's setting decides.
+- **Start at**: when the pattern starts after a switch to it, from the Pattern knob, SLT/PAT or the PLAY grid: *global* (default) follows right-click → **Transport → Start new patterns** (at the pattern end unless you change it); otherwise *now*, on the next 1/32, 1/16, 1/8, 1/4 or 1/2 bar, on the next 1, 2 or 4 bars, or at the *pattern end*. The incoming pattern's setting decides.
 - **Start from**: *Restart* (default) begins at step 1. *Continue* picks up the beat position the outgoing pattern had reached, wrapped to this pattern's length, so you can cut between loops without them starting over. The clip under that point starts with the slice that covers it.
 - Patterns loop forever. Nothing moves on by itself: a new pattern or slot starts only when you queue one.
 - **Step chance** multiplies every clip's own chance; a clip that doesn't fire leaves the previous one playing.

@@ -2,6 +2,11 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.19.6
+
+- **PLAY grid** (DESIGN §17.5): PLAY mode shows all 64 slot × pattern cells with previews of what each plays, the playing cell with its playhead and queued cells flashing. Clicking a cell queues it; clicking an empty slot's name loads a file. The slot pads are gone.
+- **START** in PLAY mode's tab row sets the global start quantize: NOW, 1/16, 1/4, BAR, 2 BARS, 4 BARS or END.
+
 ## 2.19.5
 
 - **Selected clip** (DESIGN §17.4): clicking a clip outlines it in white, and the LOOP lane outlines and tints the region of the loop it plays, labelled STEP a-b.

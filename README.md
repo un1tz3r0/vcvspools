@@ -13,10 +13,10 @@ them in time with your clock, in the spirit of Reason's Dr. Octo Rex.
   slices plain audio on its hits or a beat grid, with tempo estimation. Slice
   maps follow the file in a sidecar.
 - Eight slots, each with a loop and eight patterns of up to 64 steps. Switch
-  patterns and slots from the panel, the display's pads or one 1 V/oct CV,
+  patterns and slots from the panel, the display's PLAY grid or one 1 V/oct CV,
   quantized per pattern, restarting or carrying on from where the last left off.
-- Per-pattern grid (1 bar to 1/64), step loops, end actions with chance, and
-  offsets to the panel values; per-step chance and ratchets with knobs and CV.
+- Per-pattern grid (1 bar to 1/64), start quantize and offsets to the panel
+  values; per-step chance and ratchets with knobs and CV.
 - Edit on the display: split, merge and mute slices, set per-slice pitch, loop
   points, level, decay and two CV outputs, and drag clips into the pattern.
 - Tails ring, cut, loop (searched, pitch-period loops) or stretch granularly at
