@@ -104,8 +104,14 @@ struct Header : Element {
 		if (button != GLFW_MOUSE_BUTTON_LEFT) return false;
 		if (prev.contains(pos)) c.module->stepFile(-1);
 		else if (next.contains(pos)) c.module->stepFile(+1);
-		else if (load.contains(pos)) c.module->browsing = !c.module->browsing;
-		else if (play.contains(pos)) c.module->playRequest = true;
+		else if (load.contains(pos)) {
+			c.module->browsing = !c.module->browsing;
+			if (!c.module->browsing) c.module->stopPreview();
+		}
+		else if (play.contains(pos)) {
+			if (!c.module->previewPath().empty()) c.module->stopPreview();  // PLAY ends a preview first
+			else c.module->playRequest = true;
+		}
 		else return false;
 		return true;
 	}

@@ -61,6 +61,7 @@ public:
 		int length = 8;  // slots a trigger plays
 		int beatsPerBar = 4;
 		double dt = 0;
+		bool restart = false;  // another loop took over: start again at the next START QUANT point
 		Transport::Out t;
 	};
 	Walker::Event process(const In& in, const LoopState& st, const LoopSettings& s, double framesPerBeat);

@@ -36,13 +36,15 @@ void triangle(const Ctx& c, float x, float y, bool open, NVGcolor col) {
 	nvgFill(c.vg);
 }
 
-// A small label on a lit chip, or outlined in the second accent.
-float chip(const Ctx& c, float x, float y, const std::string& s, bool lit) {
+// A small label: on a light chip, on the accent, or outlined in the second accent.
+enum class Chip { Light, Accent, Outline };
+float chip(const Ctx& c, float x, float y, const std::string& s, Chip style) {
 	const Palette& p = pal();
 	const float w = c.width(s, 12) + 10;
-	if (lit) c.rect(x, y, w, 16, p.ink, 3);
-	else c.outline(x + 0.5f, y + 0.5f, w - 1, 15, p.alt, 1, 3);
-	c.text(x + w / 2, y + 12, s, lit ? p.bg : p.alt, 12, NVG_ALIGN_CENTER);
+	if (style == Chip::Outline) c.outline(x + 0.5f, y + 0.5f, w - 1, 15, p.alt, 1, 3);
+	else c.rect(x, y, w, 16, style == Chip::Light ? p.ink : p.on, 3);
+	const NVGcolor ink = style == Chip::Light ? p.bg : style == Chip::Accent ? p.onInk : p.alt;
+	c.text(x + w / 2, y + 12, s, ink, 12, NVG_ALIGN_CENTER);
 	return w;
 }
 
@@ -198,7 +200,8 @@ struct List : Element {
 		const Palette& p = pal();
 		Browser& b = c.module->browser;
 		const auto l = b.listing();
-		const std::string loaded = c.m && c.m->loaded ? c.m->loaded->path : "";
+		const std::string loaded = c.m && c.m->loaded ? c.m->loaded->path : "", previewing = c.module->previewPath();
+		const auto pm = c.module->previewOn ? c.module->previewModel() : nullptr;
 		auto hint = [&](const std::string& s) { c.text(r.pos.x + r.size.x / 2, r.getBottom() - 3, s, p.dim, 11, NVG_ALIGN_CENTER); };
 		if (!l || l->dir != b.dir) {
 			c.text(r.pos.x + 12, r.pos.y + 18, b.dir.empty() ? "Pick a folder on the left." : "listing…", p.dim, 13);
@@ -219,10 +222,16 @@ struct List : Element {
 				continue;
 			}
 			const FileEntry& f = l->files[k];
-			if (f.path == c.module->listPick) c.outline(x + 0.5f, y + 0.5f, r.size.x - 7, kListRow - 3, p.on, 1.5f, 3);
+			const bool playing = f.path == previewing;
+			if (playing || f.path == c.module->listPick) c.outline(x + 0.5f, y + 0.5f, r.size.x - 7, kListRow - 3, p.on, 1.5f, 3);
 			const auto pv = b.preview(f.path);
 			thumbnail(c, x + 4, y + 2, pv.get());
-			if (f.path == loaded) chip(c, x + 4, y + 3.5f, "LOADED", true);
+			if (playing && pm && pm->loaded && pm->loaded->path == f.path && c.module->playFrame >= 0) {
+				const float px = x + 4 + float(c.module->playFrame / double(std::max<size_t>(1, pm->loaded->loop->frames))) * kThumbW;
+				c.rect(px, y + 1, 1.5f, kListRow - 4, p.ink);
+			}
+			if (playing) chip(c, x + 4, y + 3.5f, pm && pm->loaded && pm->loaded->path == f.path ? "PREVIEW" : "PREVIEW…", Chip::Accent);
+			else if (f.path == loaded) chip(c, x + 4, y + 3.5f, "LOADED", Chip::Light);
 
 			float nx = x + kThumbW + 14;
 			const float right = r.getRight() - 14;
@@ -237,7 +246,7 @@ struct List : Element {
 			}
 			c.text(nx, y + 16.5f, f.name, p.ink, 13);
 			nvgRestore(c.vg);
-			if (!badge.empty()) chip(c, badgeX, y + 3.5f, badge, false);
+			if (!badge.empty()) chip(c, badgeX, y + 3.5f, badge, Chip::Outline);
 			if (pv && pv->columns.empty()) c.text(right, y + 16.5f, "unreadable", p.warn, 12, NVG_ALIGN_RIGHT);
 			else c.text(right, y + 16.5f, len, p.dim, 13, NVG_ALIGN_RIGHT);
 		}
@@ -257,13 +266,19 @@ struct List : Element {
 	bool press(const Ctx& c, Vec pos, int button, int) override {
 		std::shared_ptr<const Browser::Listing> l;
 		if (button == GLFW_MOUSE_BUTTON_LEFT)
-			if (const FileEntry* f = fileAt(c, pos, l)) c.module->listPick = f->path;
+			if (const FileEntry* f = fileAt(c, pos, l)) {
+				c.module->listPick = f->path;
+				c.module->preview(f->path);
+			}
 		return true;
 	}
 
 	void doubleClick(const Ctx& c, Vec pos) override {
 		std::shared_ptr<const Browser::Listing> l;
-		if (const FileEntry* f = fileAt(c, pos, l)) c.module->load(f->path);
+		if (const FileEntry* f = fileAt(c, pos, l)) {
+			c.module->stopPreview();
+			c.module->load(f->path);
+		}
 	}
 
 	bool scroll(const Ctx& c, Vec, float dy, int) override {

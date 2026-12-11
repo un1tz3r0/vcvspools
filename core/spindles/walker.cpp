@@ -68,11 +68,12 @@ Walker::Event Playback::process(const In& in, const LoopState& st, const LoopSet
 	if (!in.gatePatched) {
 		gate = GateTracker{};
 		if (!in.t.running) w.stop();
-		else if (in.t.started || in.t.reset || (!w.active() && s.mode != LoopMode::One))
+		else if (in.t.started || in.t.reset || in.restart || (!w.active() && s.mode != LoopMode::One))
 			w.begin(startSlot(s, st.count(), in.offset), nextStart(in.t.beat, q), 0);
 	}
 	else {
 		GateTracker::Edge g = gate.process(in.gateHigh, in.dt);
+		if (in.restart && w.active()) w.begin(startSlot(s, st.count(), in.offset), nextStart(in.t.beat, q), 0);
 		if (g.rise) w.begin(startSlot(s, st.count(), in.offset), nextStart(in.t.beat, q), 0);
 		if (g.trigger) w.setLimit(in.length);
 		if (g.release) w.stop();

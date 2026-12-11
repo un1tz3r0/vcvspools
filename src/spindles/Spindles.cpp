@@ -78,28 +78,44 @@ void Spindles::onReset() {
 // ---- audio thread ----
 
 void Spindles::process(const ProcessArgs& args) {
-	const LoopModel* m = exchange.acquire();
+	const LoopModel* main = exchange.acquire();
+	const LoopModel* pv = previewExchange.acquire();
+	const bool previewNow = previewOn && pv && pv->loaded;
+	const LoopModel* m = previewNow ? pv : main;
+	const bool gatePatched = inputs[GATE_INPUT].isConnected();
+	bool restart = false, startRun = false;
 	if (m != current) {
 		if (!m || !current || m->loaded != current->loaded) voices.kill();
+		restart = m && current && m->loaded && current->loaded && m->loaded->path != current->loaded->path;
 		current = m;
 	}
+	if (previewNow != previewWas) {  // a preview starts the transport if it was stopped, and stops it again
+		previewWas = previewNow;
+		restart = true;
+		if (previewNow && !transport.isRunning() && !gatePatched) startRun = previewStartedRun = true;
+		else if (!previewNow && previewStartedRun) {
+			previewStartedRun = false;
+			transport.setRunning(false);
+			voices.stopAll();
+		}
+	}
 	const bool hasLoop = m && m->loaded && m->st.count() > 0 && m->framesPerBeat() > 0;
+	const bool mainLoop = main && main->loaded && main->fit.bpm > 0;
 
 	Transport::In ti;
 	ti.clockPatched = inputs[CLOCK_INPUT].isConnected();
 	ti.clockEdge = clockIn.process(inputs[CLOCK_INPUT].getVoltage(), 0.1f, 1.f);
 	ti.runPatched = inputs[RUN_INPUT].isConnected();
 	ti.runHigh = inputs[RUN_INPUT].getVoltage() >= 1.f;
-	ti.playToggle = playButton.process(params[PLAY_PARAM].getValue()) || playRequest.exchange(false);
+	ti.playToggle = playButton.process(params[PLAY_PARAM].getValue()) || playRequest.exchange(false) || startRun;
 	ti.resetEdge = resetIn.process(inputs[RESET_INPUT].getVoltage(), 0.1f, 1.f);
 	ti.keepTime = keepTime;
 	ti.mult = multiplier(params[MULT_PARAM].getValue(), inputs[MULT_INPUT].getVoltage(), params[MULT_MODE_PARAM].getValue() > 0.5f);
-	ti.bpm = hasLoop ? m->fit.bpm : 120;
+	ti.bpm = previewNow && mainLoop ? main->fit.bpm : hasLoop ? m->fit.bpm : 120;  // a preview plays at the loop's tempo
 	ti.ppqn = kPpqnChoices[clamp(ppqnIndex.load(), 0, 3)];
 	const bool wasRunning = transport.isRunning();
 	const Transport::Out t = transport.process(ti, args.sampleTime);
-
-	const bool gatePatched = inputs[GATE_INPUT].isConnected();
+	if (previewStartedRun && !transport.isRunning()) previewStartedRun = false;
 	if (hasLoop) {
 		Playback::In pi;
 		pi.gatePatched = gatePatched;
@@ -114,6 +130,7 @@ void Spindles::process(const ProcessArgs& args) {
 		lengthSlots = pi.length;
 		pi.beatsPerBar = m->loaded->beatsPerBar;
 		pi.dt = args.sampleTime;
+		pi.restart = restart;
 		pi.t = t;
 		const Walker::Event e = playback.process(pi, m->st, m->s, m->framesPerBeat());
 		if (e.slot >= 0) {
@@ -210,6 +227,57 @@ void Spindles::postRecrop(const LoopModel& m) {
 	});
 }
 
+// A freshly loaded file's model: its sidecar's settings and slices if it has one, else `base`.
+static std::shared_ptr<LoopModel> modelFor(std::shared_ptr<Loaded> file, const LoopSettings& base) {
+	auto m = std::make_shared<LoopModel>();
+	m->s = base;
+	LoopState saved;
+	const bool side = readSidecar(file->path, m->s, saved);
+	m->loaded = m->s.startOfs || m->s.endOfs ? makeLoaded(*file, loopSpan(file->source->frames, m->s.startOfs, m->s.endOfs)) : file;
+	reslice(*m);
+	if (side && saved.bounds.back() == m->loaded->loop->frames) m->st = saved;
+	return m;
+}
+
+void Spindles::preview(const std::string& path) {
+	{
+		std::lock_guard<std::mutex> lock(statusMutex);
+		if (path == previewing) {
+			previewing.clear();
+			previewOn = false;
+			return;
+		}
+		previewing = path;
+	}
+	const LoopSettings base = forNewFile(model()->s);
+	worker->post([this, path, base] {
+		auto still = [&] {
+			std::lock_guard<std::mutex> lock(statusMutex);
+			return previewing == path;
+		};
+		if (!still()) return;
+		std::string err;
+		auto file = loadFile(path, &err);
+		auto m = file ? modelFor(file, base) : nullptr;
+		std::lock_guard<std::mutex> lock(statusMutex);
+		if (previewing != path) return;
+		if (!m) {
+			previewing.clear();
+			previewOn = false;
+			error = err;
+			return;
+		}
+		previewExchange.publish(m);
+		previewOn = true;
+	});
+}
+
+void Spindles::stopPreview() {
+	std::lock_guard<std::mutex> lock(statusMutex);
+	previewing.clear();
+	previewOn = false;
+}
+
 void Spindles::load(const std::string& path) {
 	if (path.empty()) return;
 	loading = true;
@@ -223,13 +291,7 @@ void Spindles::load(const std::string& path) {
 			loading = false;
 			return;
 		}
-		auto m = std::make_shared<LoopModel>();
-		m->s = base;
-		LoopState saved;
-		const bool side = readSidecar(path, m->s, saved);
-		m->loaded = m->s.startOfs || m->s.endOfs ? makeLoaded(*file, loopSpan(file->source->frames, m->s.startOfs, m->s.endOfs)) : file;
-		reslice(*m);
-		if (side && saved.bounds.back() == m->loaded->loop->frames) m->st = saved;
+		auto m = modelFor(file, base);
 		{
 			std::lock_guard<std::mutex> lock(editMutex);
 			publishLocked(m);
@@ -354,7 +416,7 @@ void Spindles::uiStep() {
 		knobSlice = -1;
 		return;
 	}
-	if (follow && playingSlice >= 0) currentSlice = playingSlice.load();
+	if (follow && playingSlice >= 0 && !previewOn) currentSlice = playingSlice.load();
 	const int slice = clamp(currentSlice.load(), 0, m->st.count() - 1);
 	syncKnobs(*m, slice);
 

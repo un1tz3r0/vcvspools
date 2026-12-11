@@ -134,11 +134,11 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
   - [x] 2.22.3 Waveform view: spectral colour, slot numbers, edited dots, window hatching, start flag, playhead, ruler, current slice with trim handles and tail
   - [x] 2.22.4 Current-slice rows, envelope and filter previews, knob retargeting and FOLLOW; undo
 
-- [ ] **2.23 Spindles: file browser** (DESIGN §18.10)
+- [x] **2.23 Spindles: file browser** (DESIGN §18.10)
   - [x] 2.23.1 Directory model on a background thread: roots, tree, flat list with DEPTH, slice-source badges, 2000-file cap
   - [x] 2.23.2 Persistent waveform preview cache (shared, keyed by path/size/mtime, 64 MB LRU)
   - [x] 2.23.3 Browser view: LOAD toggle, tree, file rows with previews, scrolling, SAVE POINTS and SAVE AS
-  - [ ] 2.23.4 Click to preview at the current tempo and START QUANT; double-click to load; ◂ ▸ in the header
+  - [x] 2.23.4 Click to preview at the current tempo and START QUANT; double-click to load; ◂ ▸ in the header
 
 - [ ] **2.24 Spindles: docs and checks**
   - [ ] 2.24.1 Spindles manual, README and panel screenshots; legibility check at 100% zoom (DESIGN §8)

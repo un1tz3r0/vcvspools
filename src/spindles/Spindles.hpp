@@ -73,11 +73,20 @@ struct Spindles : Module {
 	std::string listPick;       // the browser row last clicked, UI thread
 	std::atomic<bool> relist{false};  // a file was written: list the browser's folders again
 
+	// Browser preview (DESIGN §18.10): plays `path` in place of the loop; the same path again stops it.
+	void preview(const std::string& path);
+	void stopPreview();
+	std::shared_ptr<const spindles::Model> previewModel() { return previewExchange.latest(); }
+	std::string previewPath() { std::lock_guard<std::mutex> lock(statusMutex); return previewing; }
+	std::atomic<bool> previewOn{false};
+
 	// The previous (-1) or next (+1) loop in the current file's folder, wrapping.
 	void stepFile(int delta);
 
 private:
 	spools::Exchange<spindles::Model> exchange;
+	spools::Exchange<spindles::Model> previewExchange;
+	std::string previewing;  // the file being previewed or prepared, under statusMutex
 	std::mutex editMutex;  // serialises publishers (UI edits, worker results)
 	std::unique_ptr<spools::Worker> worker;
 
@@ -90,6 +99,7 @@ private:
 	dsp::PulseGenerator clockPulse, resetPulse, trigPulse;
 	float sliceVolts = 0;
 	bool keepTime = false;
+	bool previewWas = false, previewStartedRun = false;
 
 	// UI thread
 	float knobSeen[4] = {};

@@ -2,6 +2,11 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.23.4
+
+- **Spindles preview** (DESIGN §18.10): click a loop in the browser to hear it in place of the current one. It is sliced on the worker (with its sidecar, if any), then plays at the loaded loop's tempo with the current START QUANT and settings, starting the transport if it was stopped. The row shows a PREVIEW tag and a playhead on its thumbnail. Click it again, press PLAY or close the browser to stop; the loaded loop then picks up again at the next START QUANT point. Double-click loads the file.
+- Switching to another file while playing now restarts the slot walk at the next START QUANT point, as a preview does.
+
 ## 2.23.3
 
 - **Spindles browser view** (DESIGN §18.10): LOAD is now a toggle that swaps everything below the header for the browser. A toolbar shows the folder and its loop count, DEPTH (0–4), SAVE POINTS and SAVE AS (Acidized WAV export, also in the context menu). The folder tree sits on the left (click the arrow or double-click a name to open it, click a name to list it); the loops are on the right, 25 px rows with the waveform thumbnail, a LOADED tag, the relative folder, a REX, ACID or JSON badge, and bars and BPM. Both scroll with the wheel. Double-click a loop to load it.

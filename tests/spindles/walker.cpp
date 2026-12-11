@@ -129,3 +129,25 @@ TEST_CASE("playback: PLAY plays the window, gates and triggers when GATE is patc
 	}
 	CHECK(slots == std::vector<int>{2, 3});  // starts at beat 1; released at 1.5, before slot 4
 }
+
+TEST_CASE("playback: a restart begins again at the next START QUANT point") {
+	LoopState st = evenLoop(8);
+	LoopSettings s;
+	s.quant = StartQuant::Beat;
+	Playback p;
+	Playback::In in;
+	in.dt = 0.001;
+	in.t.running = true;
+	std::vector<std::pair<int, int>> starts;  // (step, slot)
+	for (int i = 0; i < 260; i++) {
+		in.t.started = i == 0;
+		in.restart = i == 130;
+		in.t.beat = i * 0.01;
+		auto e = p.process(in, st, s, 400);
+		if (e.slot >= 0) starts.push_back({i, e.slot});
+	}
+	// slots every quarter beat from 0; restarted at beat 1.3, back at slot 0 on beat 2
+	REQUIRE(starts.size() >= 7);
+	CHECK(starts[5] == std::pair<int, int>{125, 5});
+	CHECK(starts[6] == std::pair<int, int>{200, 0});
+}
