@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.20.3
+
+- Spindles core: grid slicing (DESIGN §18.2). Boundaries are placed at exact fractions of the loop length, so a loop always gets bars × beats × divisions slices and the last one ends at the loop end. Each inner boundary then snaps to the nearest onset within ±SNAP, with STRENGTH setting how weak an onset may be. This replaces, for Spindles, the Spools slicer's tempo-stepped grid that could lose the last 16th and drift.
+
 ## 2.20.2
 
 - Spindles core: a loop's bar count and tempo come from its length and the BPM range (DESIGN §18.1): powers of two first, the faster tempo when both range ends fit, the nearest count with a warning when nothing fits. Files that state a tempo set the bar count from it.

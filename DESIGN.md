@@ -548,7 +548,7 @@ b[i] = round(i · L / N)   for i = 0 … N,   L = loop frames, N = SLICES
 
 so there are always exactly N slices, b[0] = 0 and b[N] = L, and the grid cannot drift. (Spools' slicer stepped the grid from an estimated BPM and dropped boundaries near the end, so it often produced one slice too few and drifted by up to a sixteenth across the loop. Spindles does not reuse that code.)
 
-**SNAP** (OFF, ±1/128, ±1/64 default, ±1/32) then moves each inner boundary to the strongest onset-envelope peak within that window whose strength exceeds the threshold set by **STRENGTH** (0–100%, higher = only strong hits move a boundary). A moved boundary is refined to the nearest zero crossing within 1 ms. Every snap window is smaller than half a grid step, so boundaries stay in order. b[0] and b[N] never move.
+**SNAP** (OFF, ±1/128, ±1/64 default, ±1/32, as note values) then moves each inner boundary to the onset nearest to it within that window. Onsets come from Spools' picker (spectral flux, refined to the start of the attack and back to a zero crossing). **STRENGTH** (0–100%) sets how weak an onset may be and still pull a boundary: 0% leaves the pure grid, 100% lets every bump count. Windows are capped at 45% of a grid step, so boundaries stay in order. b[0] and b[N] never move.
 
 Files with embedded slices (REX, Acidized WAV markers) keep those slices. SLICES then shows their count, and GRID, SNAP and STRENGTH show `FILE` until one of them is changed, which re-slices on the grid.
 
