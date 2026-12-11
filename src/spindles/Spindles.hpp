@@ -4,6 +4,7 @@
 #include <memory>
 #include <mutex>
 #include "../plugin.hpp"
+#include "Browser.hpp"
 #include "Model.hpp"
 #include "core/exchange.hpp"
 #include "core/worker.hpp"
@@ -67,6 +68,8 @@ struct Spindles : Module {
 	std::atomic<int> startCvSlots{0}, lengthSlots{8}, lengthCvSlots{0};
 	std::atomic<bool> playRequest{false};  // the screen's PLAY, taken by the audio thread
 
+	spindles::Browser browser;  // UI thread
+
 	// The previous (-1) or next (+1) loop in the current file's folder, wrapping.
 	void stepFile(int delta);
 
@@ -91,6 +94,7 @@ private:
 	int gestureDepth = 0;
 	std::shared_ptr<const spindles::Model> gestureBefore;
 	const spindles::Model* sidecarSeen = nullptr;
+	std::string loadedPath;  // the last loaded file the browser was told about
 	spindles::Debounce sidecarDue;
 	std::shared_ptr<const spools::Audio> embeddedSource;  // the audio in patch storage, under statusMutex
 

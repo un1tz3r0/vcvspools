@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.23.1
+
+- **Spindles browser model** (DESIGN §18.10): folder tree (Home, Rack user folder, filesystem roots and up to five recent folders) and a flat list of the selected folder's loops with DEPTH levels of subfolders folded in, capped at 2000 files. Folders are listed on a background thread. Each file knows whether it has embedded slice points (REX, or an ACID/cue WAV, found from chunk headers alone) and a sidecar. The browser's folder, DEPTH and recent folders are saved with the patch; loading a file selects its folder.
+
 ## 2.22.4
 
 - **Spindles current slice** (DESIGN §18.9): two rows under the waveform with SLICE, SLOT (moving it swaps with the neighbouring slot), START OFS, END OFS, DURATION (0–100 %, then 2×, 3×, 4×), ATTACK, DECAY (INF = no fade), FOLLOW, VOLUME, PITCH, FILTER and RES, plus previews of the amp envelope and the filter response. The big knobs follow the current slice; with FOLLOW on the current slice follows the playhead.

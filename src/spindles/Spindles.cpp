@@ -345,6 +345,10 @@ void Spindles::syncKnobs(const LoopModel& m, int slice) {
 
 void Spindles::uiStep() {
 	auto m = model();
+	if (m->loaded && m->loaded->path != loadedPath) {
+		loadedPath = m->loaded->path;
+		if (system::isFile(loadedPath)) browser.remember(loadedPath);
+	}
 	if (!m->loaded || m->st.count() == 0) {
 		knobSlice = -1;
 		return;
@@ -381,6 +385,7 @@ json_t* Spindles::dataToJson() {
 	json_object_set_new(root, "savePoints", json_boolean(savePoints));
 	json_object_set_new(root, "referenceOnly", json_boolean(referenceOnly));
 	json_object_set_new(root, "currentSlice", json_integer(currentSlice));
+	json_object_set_new(root, "browser", browser.toJson());
 	return root;
 }
 
@@ -390,6 +395,7 @@ void Spindles::dataFromJson(json_t* root) {
 	savePoints = json_is_true(json_object_get(root, "savePoints"));
 	referenceOnly = json_is_true(json_object_get(root, "referenceOnly"));
 	currentSlice = std::max(0, int(json_integer_value(json_object_get(root, "currentSlice"))));
+	browser.fromJson(json_object_get(root, "browser"));
 	LoopSettings s;
 	settingsFromJson(json_object_get(root, "settings"), s);
 	LoopState saved;
