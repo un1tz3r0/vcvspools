@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.21.3
+
+- Spindles core: the voice (DESIGN §18.7). Two voices, so a slice ringing past its slot overlaps the next, with a third start fading the oldest over 2 ms. Per slice: START/END OFS, DURATION (above 1× it plays on into the following audio, up to the loop end), ATTACK, DECAY (a fade ending at the end of DURATION), VOLUME, PITCH plus P.MOD, and the two-way FILTER (low-pass down from 20 kHz or high-pass up from 20 Hz, off near the centre) with RES.
+
 ## 2.21.2
 
 - Spindles core: the window walker and playback logic (DESIGN §18.4, 18.6). Slots play in slot order through FIRST..LAST in FWD, REV, PING or ONE, timed by each slice's length in beats, with a loop-point mark each time playback returns to the start slot. With GATE unpatched, PLAY plays from the start slot; with it patched, a gate plays from the start slot plus V/OCT until it falls, and a trigger (under 10 ms) plays LENGTH slots. START QUANT delays starts to the next 16th, beat or bar.
