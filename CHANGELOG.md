@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.20.2
+
+- Spindles core: a loop's bar count and tempo come from its length and the BPM range (DESIGN §18.1): powers of two first, the faster tempo when both range ends fit, the nearest count with a warning when nothing fits. Files that state a tempo set the bar count from it.
+
 ## 2.20.1
 
 - **Spindles**, a second module (DESIGN §18): registered in the plugin with its controls and jacks on a placeholder 48 HP panel. It makes no sound yet. Spools is unchanged.

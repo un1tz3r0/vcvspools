@@ -533,7 +533,7 @@ Scope: one loop, no patterns, no sequencing, no pages. Every setting is on the s
 
 A loop is one or more whole bars (4/4, or the file's meter). The loop is the audio between **START OFS** and **END OFS** (both in samples, END OFS ≤ 0 counts back from the file's end).
 
-- **BARS** is chosen automatically: the bar count *n* whose tempo `bpm = 60 · beatsPerBar · n / seconds` falls in **[BPM MIN, BPM MAX)**, preferring powers of two. The default range is 85–170. A range of 2:1 or less always yields exactly one power of two. If no power of two fits, the smallest whole *n* that fits is used. If none fits, the nearest *n* is used and the BPM readout turns to the warning colour, meaning the range needs adjusting.
+- **BARS** is chosen automatically: the bar count *n* whose tempo `bpm = 60 · beatsPerBar · n / seconds` falls in **[BPM MIN, BPM MAX]** (with 0.1% slack for sample rounding), preferring powers of two. The default range is 85–170. A 2:1 range always contains a power of two; when both ends fit (a 2-bar loop at exactly 170 is also 1 bar at 85), the faster tempo wins. If no power of two fits, the largest whole *n* that fits is used. If none fits, the nearest *n* is used and the BPM readout turns to the warning colour, meaning the range needs adjusting.
 - Turning BARS by hand overrides the choice until the loop or its offsets change.
 - **BPM** is read-only. It is always derived from length and bars, never estimated.
 - REX and Acidized files that carry a tempo set BARS from it: `n = round(seconds · bpm / 60 / beatsPerBar)`.
