@@ -521,7 +521,7 @@ Patterns loop forever. A new pattern or slot starts when the current pattern end
 
 ## 18. Spindles: a simple single-loop player (2.20 onward)
 
-Status: draft for sign-off. Spindles is a **second module** in the plugin (slug `Spindles`), designed from scratch. Spools and §1–§17 are unchanged, and existing patches keep loading. Spindles borrows Spools' look and reuses its decoders, REX/RIFF code, sinc slice player, SVF filter and onset envelope from `core/`. Everything else is new.
+Status: signed off 2026-12-11 (PR #13). Spindles is a **second module** in the plugin (slug `Spindles`), designed from scratch. Spools and §1–§17 are unchanged, and existing patches keep loading. Spindles borrows Spools' look and reuses its decoders, REX/RIFF code, sinc slice player, SVF filter and onset envelope from `core/`. Everything else is new.
 
 ![Main screen, dark panel](docs/images/s18-dark.png)
 ![Main screen, light panel](docs/images/s18-light.png)

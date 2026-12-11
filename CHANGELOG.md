@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.20.1
+
+- **Spindles**, a second module (DESIGN §18): registered in the plugin with its controls and jacks on a placeholder 48 HP panel. It makes no sound yet. Spools is unchanged.
+
 ## 2.19.7
 
 - Manual, README and previews brought up to date for DESIGN §17: SLOT buttons, the PLAY grid with START, the selected clip's loop region and the shorter OPTS tab.

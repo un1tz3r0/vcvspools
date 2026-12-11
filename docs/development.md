@@ -5,8 +5,10 @@
 | Path | Contents |
 |---|---|
 | `core/` | Rack-independent C++17: decoding, analysis, DSP, sequencing |
-| `src/` | Rack module and widgets |
-| `tests/` | doctest unit tests for `core/` |
+| `core/spindles/` | Spindles' own model and engine (DESIGN §18), namespace `spindles` |
+| `src/` | Spools module and widgets |
+| `src/spindles/` | Spindles module and widgets |
+| `tests/` | doctest unit tests for `core/` (`tests/spindles/` for Spindles) |
 | `vendor/` | single-header third-party libraries |
 | `tools/` | fixture generators and scripts |
 

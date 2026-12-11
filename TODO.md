@@ -116,7 +116,7 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
   - [x] 2.19.7 Manual, README and previews for §17
 
 - [ ] **2.20 Spindles: loop model and slicing** (DESIGN §18.1–18.3, 18.11, 18.13)
-  - [ ] 2.20.1 Second module `Spindles` in `plugin.json`; `core/spindles/` and `src/spindles/` in the build and test makefiles; empty 48 HP module that loads
+  - [x] 2.20.1 Second module `Spindles` in `plugin.json`; `core/spindles/` and `src/spindles/` in the build and test makefiles; empty 48 HP module that loads
   - [ ] 2.20.2 `fit`: BARS and BPM from length, meter and BPM range (powers of two first, warning when nothing fits); file tempo → BARS
   - [ ] 2.20.3 `gridslice`: boundaries at i·L/N, peak snap within ±SNAP above the STRENGTH threshold, zero-crossing refine; slice-count and no-drift tests; embedded slices kept
   - [ ] 2.20.4 `loopstate`: loop settings, slots with swap, per-slice values, FIRST/LAST window and start slot; patch JSON
