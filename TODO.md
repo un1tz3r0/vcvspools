@@ -128,11 +128,11 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
   - [x] 2.21.3 Voice: two voices with stealing, DURATION (incl. ring-out above 1×), ATTACK/DECAY, VOLUME, PITCH + P.MOD, bimodal FILTER and RES
   - [x] 2.21.4 Module glue: params and ports, CLOCK/RESET/RUN outputs with SOURCE (LOOP/THRU), SLICE and TRIG outputs, L/R, embedded audio, menu
 
-- [ ] **2.22 Spindles: panel and main screen** (DESIGN §18.8–18.9)
+- [x] **2.22 Spindles: panel and main screen** (DESIGN §18.8–18.9)
   - [x] 2.22.1 48 HP NanoVG panel, light/dark: big knobs, PLAY, CV columns with the STEP/CONT switch, output box with SOURCE
   - [x] 2.22.2 Spinbox widget (drag, wheel, arrows, type-in, reset, read-only, changed colour) and the two loop-settings rows with the header
   - [x] 2.22.3 Waveform view: spectral colour, slot numbers, edited dots, window hatching, start flag, playhead, ruler, current slice with trim handles and tail
-  - [ ] 2.22.4 Current-slice rows, envelope and filter previews, knob retargeting and FOLLOW; undo
+  - [x] 2.22.4 Current-slice rows, envelope and filter previews, knob retargeting and FOLLOW; undo
 
 - [ ] **2.23 Spindles: file browser** (DESIGN §18.10)
   - [ ] 2.23.1 Directory model on a background thread: roots, tree, flat list with DEPTH, slice-source badges, 2000-file cap

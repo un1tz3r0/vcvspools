@@ -166,6 +166,7 @@ SpindlesScreen::SpindlesScreen() {
 	elements.push_back(makeHeader(math::Rect(Vec(8, 6), Vec(w - 16, 19))));
 	for (auto& e : makeLoopRows(29)) elements.push_back(std::move(e));
 	elements.push_back(makeWave(math::Rect(Vec(8, 95), Vec(w - 16, 80))));
+	for (auto& e : makeSliceRows(176)) elements.push_back(std::move(e));
 }
 
 Ctx SpindlesScreen::ctx(NVGcontext* vg) const {
@@ -207,6 +208,7 @@ void SpindlesScreen::onButton(const ButtonEvent& e) {
 	if (e.action != GLFW_PRESS || !module) return;
 	dragPos = e.pos;
 	Element* el = at(e.pos);
+	if (e.button == GLFW_MOUSE_BUTTON_LEFT) module->beginGesture();  // ends with the drag, so a drag undoes as one step
 	if (el && el->press(ctx(), e.pos, e.button, e.mods)) {
 		grabbed = e.button == GLFW_MOUSE_BUTTON_LEFT ? el : nullptr;
 		e.consume(this);
@@ -220,9 +222,11 @@ void SpindlesScreen::onDragMove(const DragMoveEvent& e) {
 	if (grabbed && module) grabbed->drag(ctx(), dragPos, d, APP->window->getMods());
 }
 
-void SpindlesScreen::onDragEnd(const DragEndEvent&) {
-	if (grabbed && module) grabbed->release(ctx());
+void SpindlesScreen::onDragEnd(const DragEndEvent& e) {
+	if (e.button != GLFW_MOUSE_BUTTON_LEFT || !module) return;
+	if (grabbed) grabbed->release(ctx());
 	grabbed = nullptr;
+	module->endGesture();
 }
 
 void SpindlesScreen::onHoverScroll(const HoverScrollEvent& e) {

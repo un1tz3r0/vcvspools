@@ -261,6 +261,47 @@ void Spindles::stepFile(int delta) {
 	});
 }
 
+namespace {
+
+struct ModelChange : history::ModuleAction {
+	std::shared_ptr<const LoopModel> before, after;
+	void apply(const std::shared_ptr<const LoopModel>& m) {
+		if (auto* s = dynamic_cast<Spindles*>(APP->engine->getModule(moduleId))) s->restore(m);
+	}
+	void undo() override { apply(before); }
+	void redo() override { apply(after); }
+};
+
+}
+
+void Spindles::beginGesture() {
+	if (gestureDepth++ == 0) gestureBefore = model();
+}
+
+void Spindles::endGesture() {
+	if (gestureDepth == 0 || --gestureDepth > 0) return;
+	auto after = model();
+	if (!gestureBefore || after == gestureBefore) return;
+	auto* a = new ModelChange;
+	a->moduleId = id;
+	a->name = "edit Spindles loop";
+	a->before = std::move(gestureBefore);
+	a->after = after;
+	APP->history->push(a);
+}
+
+void Spindles::restore(std::shared_ptr<const LoopModel> m) {
+	std::shared_ptr<const LoopModel> before;
+	{
+		std::lock_guard<std::mutex> lock(editMutex);
+		before = exchange.latest();
+		exchange.publish(m);
+	}
+	if (!m->loaded || m->loaded != before->loaded) return;
+	if (cropChanged(before->s, m->s)) postRecrop(*m);
+	else if (sliceChanged(before->s, m->s)) postReslice(*m);
+}
+
 void Spindles::setCurrentSlice(int slice) {
 	auto m = model();
 	currentSlice = clamp(slice, 0, std::max(0, m->st.count() - 1));

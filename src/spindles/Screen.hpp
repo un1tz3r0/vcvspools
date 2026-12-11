@@ -22,7 +22,12 @@ struct Ctx {
 	void text(float x, float y, const std::string& s, NVGcolor c, float size = 11, int align = NVG_ALIGN_LEFT) const;
 	void rect(float x, float y, float w, float h, NVGcolor c, float r = 0) const;
 	void outline(float x, float y, float w, float h, NVGcolor c, float width = 1, float r = 0, bool dashed = false) const;
-	void edit(const std::function<void(LoopModel&)>& f) const { module->edit(f); }
+	// An undoable edit; edits during one mouse gesture undo together.
+	void edit(const std::function<void(LoopModel&)>& f) const {
+		module->beginGesture();
+		module->edit(f);
+		module->endGesture();
+	}
 };
 
 // The display palette (DESIGN §15.2), shared with Spools.

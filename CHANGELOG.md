@@ -2,6 +2,11 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.22.4
+
+- **Spindles current slice** (DESIGN §18.9): two rows under the waveform with SLICE, SLOT (moving it swaps with the neighbouring slot), START OFS, END OFS, DURATION (0–100 %, then 2×, 3×, 4×), ATTACK, DECAY (INF = no fade), FOLLOW, VOLUME, PITCH, FILTER and RES, plus previews of the amp envelope and the filter response. The big knobs follow the current slice; with FOLLOW on the current slice follows the playhead.
+- Screen edits are undoable, one step per mouse gesture.
+
 ## 2.22.3
 
 - **Spindles waveform** (DESIGN §18.9): the whole loop, spectrally coloured, with each slice's slot number (in the second accent when it was moved), a dot on slices with edited settings, hatching on slots outside FIRST..LAST, the start slot's flag, the playhead, and the current slice outlined with its trim handles and its ring-out tail when DURATION is above 1×. Click a slice to make it current; drag a trim handle to set its START or END OFS (Shift is fine). A ruler underneath marks the grid and labels beats.

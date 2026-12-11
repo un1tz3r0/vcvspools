@@ -45,6 +45,10 @@ struct Spindles : Module {
 	// settings that decide the slices or the crop changed.
 	void edit(const std::function<void(spindles::Model&)>& f);
 	void setCurrentSlice(int slice);
+	// Undo: edits between begin and end (nested calls count once) become one history step.
+	void beginGesture();
+	void endGesture();
+	void restore(std::shared_ptr<const spindles::Model> m);  // publishes a model from the history
 	void exportWav(const std::string& path);
 	void uiStep();  // called from the widget's step(): knobs <-> current slice, FOLLOW, sidecar writes
 
@@ -84,6 +88,8 @@ private:
 	// UI thread
 	float knobSeen[4] = {};
 	int knobSlice = -1;
+	int gestureDepth = 0;
+	std::shared_ptr<const spindles::Model> gestureBefore;
 	const spindles::Model* sidecarSeen = nullptr;
 	spindles::Debounce sidecarDue;
 	std::shared_ptr<const spools::Audio> embeddedSource;  // the audio in patch storage, under statusMutex
