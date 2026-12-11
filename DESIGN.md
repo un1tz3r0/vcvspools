@@ -576,6 +576,8 @@ Each slice has a **slot**: its position in playback order. Slots are a permutati
   - A **gate** (high for 10 ms or more) keeps playing, following LOOP MODE, until it falls.
   - A **trigger** (high for less than 10 ms) plays **LENGTH** slots and stops. LENGTH is a knob (1–64 slots). The LENGTH CV, when patched, adds to the knob (1/12 V per slot).
 - A new gate or trigger restarts from its own start slot.
+- START QUANT applies while the transport runs. With the transport stopped, a gate starts at once and keeps time at the current tempo by itself.
+- With GATE unpatched and LOOP MODE on ONE, the transport stops when the window has played.
 
 ### 18.7 Voice
 

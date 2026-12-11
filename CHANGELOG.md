@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.21.2
+
+- Spindles core: the window walker and playback logic (DESIGN §18.4, 18.6). Slots play in slot order through FIRST..LAST in FWD, REV, PING or ONE, timed by each slice's length in beats, with a loop-point mark each time playback returns to the start slot. With GATE unpatched, PLAY plays from the start slot; with it patched, a gate plays from the start slot plus V/OCT until it falls, and a trigger (under 10 ms) plays LENGTH slots. START QUANT delays starts to the next 16th, beat or bar.
+
 ## 2.21.1
 
 - Spindles core: the transport (DESIGN §18.5). Beat position from the loop's tempo or the CLOCK input (1, 2, 4 or 24 PPQN), scaled by MULT in steps (/4 … ×4) or continuously; PLAY toggles it, RUN follows a gate, RESET returns to beat 0. START QUANT start points at NOW, 1/16, 1/4 or a bar.
