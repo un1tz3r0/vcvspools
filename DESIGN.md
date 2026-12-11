@@ -566,7 +566,7 @@ Each slice has a **slot**: its position in playback order. Slots are a permutati
 
 - The **internal clock** runs at the loop's BPM. When **CLOCK** is patched, its pulses set the tempo instead (right-click → *Clock input*: 1 pulse per 16th by default, or 1, 2, 4 or 24 PPQN). Slices start on the clock grid. Pitch is independent of tempo.
 - **MULT** scales the tempo. The knob is the base value and the MULT CV adds to it. With the slide switch on **STEP**, the result snaps to /4, /3, /2, ×1, ×2, ×3, ×4 (1 V per step). On **CONT** it is continuous, ×1/4 to ×4 (1 V = ×2).
-- **PLAY** (panel button, also on screen) starts and stops the transport. **RUN** in, when patched, follows the gate level instead. **RESET** in returns the playhead to the start slot.
+- **PLAY** (panel button, also on screen) starts and stops the transport. **RUN** in, when patched, follows the gate level instead. **RESET** in returns the transport to beat 0 and the playhead to the start slot. The transport's own clock output pulses at the chosen PPQN, including on the first beat when it starts.
 - **START QUANT** (on screen: NOW, 1/16, 1/4, BAR; default NOW) sets when a press of PLAY, a gate, or a browser preview starts playing.
 
 ### 18.6 Gate and V/oct

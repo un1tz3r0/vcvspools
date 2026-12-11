@@ -123,7 +123,7 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
   - [x] 2.20.5 Sidecar `.spindles.json` read/write (debounced, write-then-rename, stale check, RO); Acidized WAV export of the current loop
 
 - [ ] **2.21 Spindles: playback** (DESIGN §18.4–18.7)
-  - [ ] 2.21.1 Clock: internal tempo, CLOCK input with PPQN, MULT step/continuous with CV, PLAY/RUN/RESET, START QUANT
+  - [x] 2.21.1 Clock: internal tempo, CLOCK input with PPQN, MULT step/continuous with CV, PLAY/RUN/RESET, START QUANT
   - [ ] 2.21.2 Window walker: start slot (SLICE OFS + START CV), loop modes FWD/REV/PING/ONE, gate vs trigger, V/OCT offset, LENGTH knob + CV
   - [ ] 2.21.3 Voice: two voices with stealing, DURATION (incl. ring-out above 1×), ATTACK/DECAY, VOLUME, PITCH + P.MOD, bimodal FILTER and RES
   - [ ] 2.21.4 Module glue: params and ports, CLOCK/RESET/RUN outputs with SOURCE (LOOP/THRU), SLICE and TRIG outputs, L/R, embedded audio, menu

@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.21.1
+
+- Spindles core: the transport (DESIGN §18.5). Beat position from the loop's tempo or the CLOCK input (1, 2, 4 or 24 PPQN), scaled by MULT in steps (/4 … ×4) or continuously; PLAY toggles it, RUN follows a gate, RESET returns to beat 0. START QUANT start points at NOW, 1/16, 1/4 or a bar.
+
 ## 2.20.5
 
 - Spindles core: sidecar files `<audio>.spindles.json` with the loop settings, slices, slots and per-slice values, ignored when the audio has changed since (DESIGN §18.11); a one-second write debounce; export of the loop as an Acidized WAV with a cue at every slice.
