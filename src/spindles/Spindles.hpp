@@ -60,6 +60,11 @@ struct Spindles : Module {
 	std::atomic<int> playingSlice{-1}, playingSlot{-1};
 	std::atomic<double> playFrame{-1}, beat{0}, tempo{0}, mult{1};
 	std::atomic<bool> running{false}, extClock{false};
+	std::atomic<int> startCvSlots{0}, lengthSlots{8}, lengthCvSlots{0};
+	std::atomic<bool> playRequest{false};  // the screen's PLAY, taken by the audio thread
+
+	// The previous (-1) or next (+1) loop in the current file's folder, wrapping.
+	void stepFile(int delta);
 
 private:
 	spools::Exchange<spindles::Model> exchange;

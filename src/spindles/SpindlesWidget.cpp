@@ -2,8 +2,20 @@
 #include "Spindles.hpp"
 #include "Layout.hpp"
 #include "Panel.hpp"
+#include "Screen.hpp"
 
 using namespace spindles::layout;
+
+void spindles::screen::chooseFile(Spindles* m) {
+	auto cur = m->model();
+	std::string dir = cur->loaded ? system::getDirectory(cur->loaded->path) : "";
+	osdialog_filters* filters = osdialog_filters_parse("Loops:wav,aif,aiff,aifc,w64,flac,mp3,ogg,rx2;All files:*");
+	char* path = osdialog_file(OSDIALOG_OPEN, dir.empty() ? nullptr : dir.c_str(), nullptr, filters);
+	osdialog_filters_free(filters);
+	if (!path) return;
+	m->load(path);
+	std::free(path);
+}
 
 struct SpindlesWidget : ModuleWidget {
 	SpindlesWidget(Spindles* module) {
@@ -15,6 +27,9 @@ struct SpindlesWidget : ModuleWidget {
 		addChild(createWidget<ThemedScrew>(Vec(RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
 		addChild(createWidget<ThemedScrew>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
 		using namespace spindles::panel;
+		auto* screen = new SpindlesScreen;
+		screen->module = module;
+		addChild(screen);
 
 		const int sliceKnobs[4] = {S::VOLUME_PARAM, S::PITCH_PARAM, S::FILTER_PARAM, S::RES_PARAM};
 		const int leftJacks[4] = {S::VOCT_INPUT, S::GATE_INPUT, S::CLOCK_INPUT, S::RESET_INPUT};
@@ -56,17 +71,7 @@ struct SpindlesWidget : ModuleWidget {
 		auto* m = getModule<Spindles>();
 		if (!m) return;
 		menu->addChild(new MenuSeparator);
-		menu->addChild(createMenuItem("Load file…", "", [=] {
-			auto cur = m->model();
-			std::string dir = cur->loaded ? system::getDirectory(cur->loaded->path) : "";
-			osdialog_filters* filters = osdialog_filters_parse("Loops:wav,aif,aiff,flac,mp3,ogg,rx2");
-			char* path = osdialog_file(OSDIALOG_OPEN, dir.empty() ? nullptr : dir.c_str(), nullptr, filters);
-			osdialog_filters_free(filters);
-			if (path) {
-				m->load(path);
-				std::free(path);
-			}
-		}));
+		menu->addChild(createMenuItem("Load file…", "", [=] { spindles::screen::chooseFile(m); }));
 		menu->addChild(createMenuItem("Export Acidized WAV…", "", [=] {
 			auto cur = m->model();
 			if (!cur->loaded) return;

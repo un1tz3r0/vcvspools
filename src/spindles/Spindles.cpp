@@ -2,6 +2,7 @@
 #include "StateJson.hpp"
 #include "core/file.hpp"
 #include "core/riff.hpp"
+#include "core/library.hpp"
 
 using namespace spindles;
 using LoopModel = spindles::Model;  // rack::Model is the other Model in scope
@@ -89,7 +90,7 @@ void Spindles::process(const ProcessArgs& args) {
 	ti.clockEdge = clockIn.process(inputs[CLOCK_INPUT].getVoltage(), 0.1f, 1.f);
 	ti.runPatched = inputs[RUN_INPUT].isConnected();
 	ti.runHigh = inputs[RUN_INPUT].getVoltage() >= 1.f;
-	ti.playToggle = playButton.process(params[PLAY_PARAM].getValue());
+	ti.playToggle = playButton.process(params[PLAY_PARAM].getValue()) || playRequest.exchange(false);
 	ti.resetEdge = resetIn.process(inputs[RESET_INPUT].getVoltage(), 0.1f, 1.f);
 	ti.keepTime = keepTime;
 	ti.mult = multiplier(params[MULT_PARAM].getValue(), inputs[MULT_INPUT].getVoltage(), params[MULT_MODE_PARAM].getValue() > 0.5f);
@@ -103,9 +104,14 @@ void Spindles::process(const ProcessArgs& args) {
 		Playback::In pi;
 		pi.gatePatched = gatePatched;
 		pi.gateHigh = inputs[GATE_INPUT].getVoltage() >= 1.f;
-		pi.offset = int(std::lround(inputs[START_INPUT].getVoltage() * 12.f * params[START_ATTEN_PARAM].getValue()));
+		const int startCv = int(std::lround(inputs[START_INPUT].getVoltage() * 12.f * params[START_ATTEN_PARAM].getValue()));
+		pi.offset = startCv;
 		if (gatePatched) pi.offset += int(std::lround(inputs[VOCT_INPUT].getVoltage() * 12.f));
-		pi.length = clamp(int(std::lround(params[LENGTH_PARAM].getValue() + inputs[LENGTH_INPUT].getVoltage() * 12.f)), 1, 64);
+		const int lengthCv = int(std::lround(inputs[LENGTH_INPUT].getVoltage() * 12.f));
+		pi.length = clamp(int(params[LENGTH_PARAM].getValue()) + lengthCv, 1, 64);
+		startCvSlots = startCv;
+		lengthCvSlots = pi.length - int(params[LENGTH_PARAM].getValue());
+		lengthSlots = pi.length;
 		pi.beatsPerBar = m->loaded->beatsPerBar;
 		pi.dt = args.sampleTime;
 		pi.t = t;
@@ -234,6 +240,24 @@ void Spindles::load(const std::string& path) {
 		}
 		currentSlice = 0;
 		loading = false;
+	});
+}
+
+void Spindles::stepFile(int delta) {
+	auto m = model();
+	if (!m->loaded || m->loaded->path.empty()) return;
+	const std::string path = m->loaded->path;
+	worker->post([this, path, delta] {
+		spools::DirLister list = [](const std::string& dir) {
+			std::vector<spools::DirEntry> out;
+			try {
+				for (auto& e : system::getEntries(dir)) out.push_back({system::getFilename(e), system::isDirectory(e)});
+			}
+			catch (...) {}
+			return out;
+		};
+		const std::string next = spools::stepFile(path, delta, spools::FolderEnd::Wrap, system::getDirectory(path), list);
+		if (!next.empty() && next != path) load(next);
 	});
 }
 

@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.22.2
+
+- **Spindles screen** (DESIGN §18.9): the header (◂ ▸ step through the folder's loops, file name, LOAD, file info, CLOCK, POS, PLAY) and the two rows of loop settings: START OFS, END OFS, BARS, BPM, BPM MIN, BPM MAX, LOOP MODE, START QUANT, GRID, SNAP, STRENGTH, SLICES, FIRST, LAST, SLICE OFS (with the START CV's share) and LENGTH (knob plus CV). Every value is a spinbox: drag up and down or scroll (Shift is fine), click its ◂ ▸, double-click to type, right-click to reset. Read-only values have a dashed outline; changed ones are drawn in the second accent, and an out-of-range BPM in red.
+
 ## 2.22.1
 
 - **Spindles panel** (DESIGN §18.8), drawn in NanoVG to match the mockup in light and dark: big knobs for the slice's VOLUME, PITCH, FILTER and RES, the round PLAY button lit while running, small knobs over the P.MOD, START, MULT and LENGTH jacks with the STEP/CONT slide, and the black output box with its LOOP/THRU SOURCE slide.
