@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.22.1
+
+- **Spindles panel** (DESIGN §18.8), drawn in NanoVG to match the mockup in light and dark: big knobs for the slice's VOLUME, PITCH, FILTER and RES, the round PLAY button lit while running, small knobs over the P.MOD, START, MULT and LENGTH jacks with the STEP/CONT slide, and the black output box with its LOOP/THRU SOURCE slide.
+
 ## 2.21.4
 
 - **Spindles plays**: right-click → *Load file…* loads a loop, which is sliced and played by PLAY or by gates and triggers, with every control and jack working (DESIGN §18.5–18.8). CLOCK, RESET and RUN outputs follow the loop or pass the inputs through (SOURCE). SLICE outputs the playing slice at 1/12 V per slice, TRIG pulses on each slice start. The four big knobs edit the current slice.
