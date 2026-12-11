@@ -1,4 +1,5 @@
 #include "StateJson.hpp"
+#include <algorithm>
 
 namespace spindles {
 
@@ -37,11 +38,11 @@ void settingsFromJson(json_t* j, LoopSettings& s) {
 	s.bars = int(num(j, "bars", s.bars));
 	s.bpmMin = float(num(j, "bpmMin", s.bpmMin));
 	s.bpmMax = float(num(j, "bpmMax", s.bpmMax));
-	s.mode = LoopMode(clamp(int(num(j, "mode", int(s.mode))), 0, 3));
-	s.quant = StartQuant(clamp(int(num(j, "quant", int(s.quant))), 0, 3));
-	s.grid.perBeat = clamp(int(num(j, "grid", s.grid.perBeat)), 1, 8);
-	s.grid.snapBeats = clamp(num(j, "snap", s.grid.snapBeats), 0.0, 0.25);
-	s.grid.strength = clamp(float(num(j, "strength", s.grid.strength)), 0.f, 1.f);
+	s.mode = LoopMode(std::clamp(int(num(j, "mode", int(s.mode))), 0, 3));
+	s.quant = StartQuant(std::clamp(int(num(j, "quant", int(s.quant))), 0, 3));
+	s.grid.perBeat = std::clamp(int(num(j, "grid", s.grid.perBeat)), 1, 8);
+	s.grid.snapBeats = std::clamp(num(j, "snap", s.grid.snapBeats), 0.0, 0.25);
+	s.grid.strength = std::clamp(float(num(j, "strength", s.grid.strength)), 0.f, 1.f);
 	if (json_t* f = json_object_get(j, "fileSlices")) s.fileSlices = json_is_true(f);
 	s.first = int(num(j, "first", s.first));
 	s.last = int(num(j, "last", s.last));
@@ -95,13 +96,13 @@ bool slicesFromJson(json_t* j, LoopState& st) {
 		SliceValues& v = next.values[i];
 		v.startOfs = int(num(o, "startOfs", v.startOfs));
 		v.endOfs = int(num(o, "endOfs", v.endOfs));
-		v.duration = clamp(float(num(o, "duration", v.duration)), 0.f, 4.f);
-		v.attack = clamp(float(num(o, "attack", v.attack)), 0.f, 0.5f);
-		v.decay = clamp(float(num(o, "decay", v.decay)), 0.f, 2.f);
-		v.volume = clamp(float(num(o, "volume", v.volume)), -60.f, 6.f);
-		v.pitch = clamp(float(num(o, "pitch", v.pitch)), -24.f, 24.f);
-		v.filter = clamp(float(num(o, "filter", v.filter)), -1.f, 1.f);
-		v.res = clamp(float(num(o, "res", v.res)), 0.f, 1.f);
+		v.duration = std::clamp(float(num(o, "duration", v.duration)), 0.f, 4.f);
+		v.attack = std::clamp(float(num(o, "attack", v.attack)), 0.f, 0.5f);
+		v.decay = std::clamp(float(num(o, "decay", v.decay)), 0.f, 2.f);
+		v.volume = std::clamp(float(num(o, "volume", v.volume)), -60.f, 6.f);
+		v.pitch = std::clamp(float(num(o, "pitch", v.pitch)), -24.f, 24.f);
+		v.filter = std::clamp(float(num(o, "filter", v.filter)), -1.f, 1.f);
+		v.res = std::clamp(float(num(o, "res", v.res)), 0.f, 1.f);
 	}
 	json_t* slots = json_object_get(j, "slots");
 	if (json_is_array(slots)) {
@@ -111,6 +112,50 @@ bool slicesFromJson(json_t* j, LoopState& st) {
 	}
 	st = std::move(next);
 	return true;
+}
+
+}
+
+#include "core/file.hpp"
+#include "core/spindles/files.hpp"
+
+namespace spindles {
+
+static constexpr int kSidecarVersion = 1;
+
+bool readSidecar(const std::string& audioPath, LoopSettings& s, LoopState& st) {
+	std::vector<uint8_t> bytes;
+	if (audioPath.empty() || !spools::readFile(sidecarPath(audioPath), bytes)) return false;
+	json_t* root = json_loadb((const char*)bytes.data(), bytes.size(), 0, nullptr);
+	if (!root) return false;
+	const spools::FileStamp stamp = spools::fileStamp(audioPath);
+	auto integer = [&](const char* k) { return json_integer_value(json_object_get(root, k)); };
+	bool ok = integer("version") == kSidecarVersion && stamp.ok && uint64_t(integer("size")) == stamp.size && integer("mtime") == stamp.mtime;
+	LoopState next;
+	ok = ok && slicesFromJson(json_object_get(root, "slices"), next);
+	if (ok) {
+		settingsFromJson(json_object_get(root, "settings"), s);
+		st = std::move(next);
+	}
+	json_decref(root);
+	return ok;
+}
+
+bool writeSidecar(const std::string& audioPath, const LoopSettings& s, const LoopState& st) {
+	const spools::FileStamp stamp = spools::fileStamp(audioPath);
+	if (!stamp.ok) return false;
+	json_t* root = json_object();
+	json_object_set_new(root, "version", json_integer(kSidecarVersion));
+	json_object_set_new(root, "size", json_integer(json_int_t(stamp.size)));
+	json_object_set_new(root, "mtime", json_integer(json_int_t(stamp.mtime)));
+	json_object_set_new(root, "settings", settingsToJson(s));
+	json_object_set_new(root, "slices", slicesToJson(st));
+	char* c = json_dumps(root, JSON_INDENT(1) | JSON_SORT_KEYS);
+	json_decref(root);
+	if (!c) return false;
+	bool ok = spools::writeFileAtomic(sidecarPath(audioPath), (const uint8_t*)c, strlen(c));
+	free(c);
+	return ok;
 }
 
 }

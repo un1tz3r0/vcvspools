@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.20.5
+
+- Spindles core: sidecar files `<audio>.spindles.json` with the loop settings, slices, slots and per-slice values, ignored when the audio has changed since (DESIGN §18.11); a one-second write debounce; export of the loop as an Acidized WAV with a cue at every slice.
+
 ## 2.20.4
 
 - Spindles core: the loop model (DESIGN §18.3–18.4, 18.7). START/END OFS crop the source; slices embedded in REX and Acidized files are kept until the grid settings change; each slice has a slot (playback order) that swaps with its neighbour, and its own START/END OFS, DURATION, ATTACK, DECAY, VOLUME, PITCH, FILTER and RES. FIRST/LAST set the window and the start slot wraps inside it. All of it reads and writes JSON for the patch and sidecar.
