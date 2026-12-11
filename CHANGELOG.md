@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.20.4
+
+- Spindles core: the loop model (DESIGN §18.3–18.4, 18.7). START/END OFS crop the source; slices embedded in REX and Acidized files are kept until the grid settings change; each slice has a slot (playback order) that swaps with its neighbour, and its own START/END OFS, DURATION, ATTACK, DECAY, VOLUME, PITCH, FILTER and RES. FIRST/LAST set the window and the start slot wraps inside it. All of it reads and writes JSON for the patch and sidecar.
+
 ## 2.20.3
 
 - Spindles core: grid slicing (DESIGN §18.2). Boundaries are placed at exact fractions of the loop length, so a loop always gets bars × beats × divisions slices and the last one ends at the loop end. Each inner boundary then snaps to the nearest onset within ±SNAP, with STRENGTH setting how weak an onset may be. This replaces, for Spindles, the Spools slicer's tempo-stepped grid that could lose the last 16th and drift.
