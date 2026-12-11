@@ -1,3 +1,4 @@
+#include <osdialog.h>
 #include "Spindles.hpp"
 #include "Layout.hpp"
 
@@ -56,6 +57,51 @@ struct SpindlesWidget : ModuleWidget {
 		addParam(createParamCentered<CKSS>(Vec(sourceSwitchX(), kKnobY), module, S::SOURCE_PARAM));
 		const int bottomOuts[4] = {S::L_OUTPUT, S::R_OUTPUT, S::SLICE_OUTPUT, S::TRIG_OUTPUT};
 		for (int i = 0; i < 4; i++) addOutput(createOutputCentered<ThemedPJ301MPort>(Vec(outX(i), kJackY), module, bottomOuts[i]));
+	}
+
+	void step() override {
+		ModuleWidget::step();
+		if (auto* m = getModule<Spindles>()) m->uiStep();
+	}
+
+	void appendContextMenu(Menu* menu) override {
+		auto* m = getModule<Spindles>();
+		if (!m) return;
+		menu->addChild(new MenuSeparator);
+		menu->addChild(createMenuItem("Load file…", "", [=] {
+			auto cur = m->model();
+			std::string dir = cur->loaded ? system::getDirectory(cur->loaded->path) : "";
+			osdialog_filters* filters = osdialog_filters_parse("Loops:wav,aif,aiff,flac,mp3,ogg,rx2");
+			char* path = osdialog_file(OSDIALOG_OPEN, dir.empty() ? nullptr : dir.c_str(), nullptr, filters);
+			osdialog_filters_free(filters);
+			if (path) {
+				m->load(path);
+				std::free(path);
+			}
+		}));
+		menu->addChild(createMenuItem("Export Acidized WAV…", "", [=] {
+			auto cur = m->model();
+			if (!cur->loaded) return;
+			std::string dir = system::getDirectory(cur->loaded->path), name = system::getStem(cur->loaded->path) + " (sliced).wav";
+			osdialog_filters* filters = osdialog_filters_parse("WAV:wav");
+			char* path = osdialog_file(OSDIALOG_SAVE, dir.c_str(), name.c_str(), filters);
+			osdialog_filters_free(filters);
+			if (path) {
+				m->exportWav(path);
+				std::free(path);
+			}
+		}, !m->model()->loaded));
+		menu->addChild(createMenuItem("Re-slice now", "", [=] {
+			m->edit([](spindles::Model& n) {
+				n.s.fileSlices = false;
+				spindles::reslice(n);
+			});
+		}, !m->model()->loaded));
+		menu->addChild(createIndexSubmenuItem("Clock input", {"1 PPQN", "2 PPQN", "4 PPQN (16ths)", "24 PPQN"},
+			[=] { return m->ppqnIndex.load(); }, [=](size_t i) { m->ppqnIndex = int(i); }));
+		menu->addChild(createBoolMenuItem("Save loop points (sidecar files)", "", [=] { return m->savePoints.load(); }, [=](bool v) { m->savePoints = v; }));
+		menu->addChild(createBoolMenuItem("Reference file only (don't embed audio)", "", [=] { return m->referenceOnly.load(); },
+			[=](bool v) { m->referenceOnly = v; }));
 	}
 };
 

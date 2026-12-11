@@ -1,8 +1,20 @@
 #pragma once
+#include <atomic>
+#include <functional>
+#include <memory>
+#include <mutex>
 #include "../plugin.hpp"
+#include "Model.hpp"
+#include "core/exchange.hpp"
+#include "core/worker.hpp"
+#include "core/spindles/clock.hpp"
+#include "core/spindles/files.hpp"
+#include "core/spindles/voice.hpp"
+#include "core/spindles/walker.hpp"
 
 // Spindles: a single-loop player (DESIGN §18).
 struct Spindles : Module {
+	// Ids are saved in patches: append only.
 	enum ParamId {
 		VOLUME_PARAM, PITCH_PARAM, FILTER_PARAM, RES_PARAM,
 		PLAY_PARAM,
@@ -14,6 +26,65 @@ struct Spindles : Module {
 	enum OutputId { CLOCK_OUTPUT, RESET_OUTPUT, RUN_OUTPUT, L_OUTPUT, R_OUTPUT, SLICE_OUTPUT, TRIG_OUTPUT, OUTPUTS_LEN };
 	enum LightId { PLAY_LIGHT, LIGHTS_LEN };
 
+	static constexpr int kPpqnChoices[4] = {1, 2, 4, 24};
+	static constexpr double kMaxEmbedSeconds = 5 * 60;
+
 	Spindles();
+	~Spindles() override;
 	void process(const ProcessArgs& args) override;
+	void onReset() override;
+	json_t* dataToJson() override;
+	void dataFromJson(json_t* root) override;
+	void onSave(const SaveEvent& e) override;
+
+	// ---- UI thread ----
+	std::shared_ptr<const spindles::Model> model() { return exchange.latest(); }
+	// Loads a file on the worker; its sidecar wins over its own slices and the grid (DESIGN §18.11).
+	void load(const std::string& path);
+	// Applies `f` to a copy of the current model and publishes it. Re-slices or re-crops on the worker when the
+	// settings that decide the slices or the crop changed.
+	void edit(const std::function<void(spindles::Model&)>& f);
+	void setCurrentSlice(int slice);
+	void exportWav(const std::string& path);
+	void uiStep();  // called from the widget's step(): knobs <-> current slice, FOLLOW, sidecar writes
+
+	// Settings that live outside the model.
+	std::atomic<int> ppqnIndex{2};
+	std::atomic<bool> follow{false}, savePoints{false}, referenceOnly{false};
+	std::atomic<int> currentSlice{0};
+	std::atomic<bool> loading{false}, sidecarReadOnly{false};
+	std::string error;  // last load error, under statusMutex
+	std::mutex statusMutex;
+
+	// Published by the audio thread for the display.
+	std::atomic<int> playingSlice{-1}, playingSlot{-1};
+	std::atomic<double> playFrame{-1}, beat{0}, tempo{0}, mult{1};
+	std::atomic<bool> running{false}, extClock{false};
+
+private:
+	spools::Exchange<spindles::Model> exchange;
+	std::mutex editMutex;  // serialises publishers (UI edits, worker results)
+	std::unique_ptr<spools::Worker> worker;
+
+	// audio thread
+	const spindles::Model* current = nullptr;
+	spindles::Transport transport;
+	spindles::Playback playback;
+	spindles::Voices voices;
+	dsp::SchmittTrigger clockIn, resetIn, playButton;
+	dsp::PulseGenerator clockPulse, resetPulse, trigPulse;
+	float sliceVolts = 0;
+	bool keepTime = false;
+
+	// UI thread
+	float knobSeen[4] = {};
+	int knobSlice = -1;
+	const spindles::Model* sidecarSeen = nullptr;
+	spindles::Debounce sidecarDue;
+	std::shared_ptr<const spools::Audio> embeddedSource;  // the audio in patch storage, under statusMutex
+
+	void publishLocked(std::shared_ptr<spindles::Model> m);
+	void postReslice(const spindles::Model& m);
+	void postRecrop(const spindles::Model& m);
+	void syncKnobs(const spindles::Model& m, int slice);
 };

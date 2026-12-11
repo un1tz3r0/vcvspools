@@ -2,6 +2,12 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.21.4
+
+- **Spindles plays**: right-click → *Load file…* loads a loop, which is sliced and played by PLAY or by gates and triggers, with every control and jack working (DESIGN §18.5–18.8). CLOCK, RESET and RUN outputs follow the loop or pass the inputs through (SOURCE). SLICE outputs the playing slice at 1/12 V per slice, TRIG pulses on each slice start. The four big knobs edit the current slice.
+- Patch state: file path, settings, slices, slots and per-slice values; the audio is embedded in the patch (up to 5 minutes) unless *Reference file only* is on. Right-click also has *Export Acidized WAV…*, *Re-slice now*, *Clock input* (1, 2, 4 or 24 PPQN) and *Save loop points* (sidecar files).
+- The panel is still the placeholder: the screen arrives in 2.22.
+
 ## 2.21.3
 
 - Spindles core: the voice (DESIGN §18.7). Two voices, so a slice ringing past its slot overlaps the next, with a third start fading the oldest over 2 ms. Per slice: START/END OFS, DURATION (above 1× it plays on into the following audio, up to the loop end), ATTACK, DECAY (a fade ending at the end of DURATION), VOLUME, PITCH plus P.MOD, and the two-way FILTER (low-pass down from 20 kHz or high-pass up from 20 Hz, off near the centre) with RES.
