@@ -632,7 +632,7 @@ When SAVE POINTS is on (off by default, a module setting saved in the patch), `<
 
 The patch stores the source path, every on-screen setting, the slices with their slots and per-slice settings, FOLLOW, SAVE POINTS, the browser's folder and DEPTH, and the clock PPQN. As in Spools (§9), the cropped audio is embedded in patch storage (5 minutes at most) unless *Reference file only* is set.
 
-Right-click menu: Clock input PPQN, Reference file only, display accent hue, and *Re-slice now*.
+Right-click menu: *Load file…*, *Export Acidized WAV…*, *Re-slice now*, Clock input PPQN, *Save loop points* and *Reference file only*. (The display uses Spools' default accent; there is no hue setting.)
 
 ### 18.13 Code
 

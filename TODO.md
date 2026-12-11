@@ -140,5 +140,5 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
   - [x] 2.23.3 Browser view: LOAD toggle, tree, file rows with previews, scrolling, SAVE POINTS and SAVE AS
   - [x] 2.23.4 Click to preview at the current tempo and START QUANT; double-click to load; ◂ ▸ in the header
 
-- [ ] **2.24 Spindles: docs and checks**
-  - [ ] 2.24.1 Spindles manual, README and panel screenshots; legibility check at 100% zoom (DESIGN §8)
+- [x] **2.24 Spindles: docs and checks**
+  - [x] 2.24.1 Spindles manual, README and panel screenshots; legibility check at 100% zoom (DESIGN §8)

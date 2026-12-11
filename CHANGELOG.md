@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.24.1
+
+- **Spindles manual** ([docs/spindles.md](docs/spindles.md)) and a Spindles section in the README. The panel images are 100%-scale previews of the mockup, not Rack screenshots; at 1× the smallest screen text is 11 px and readouts are 13 px.
+
 ## 2.23.4
 
 - **Spindles preview** (DESIGN §18.10): click a loop in the browser to hear it in place of the current one. It is sliced on the worker (with its sidecar, if any), then plays at the loaded loop's tempo with the current START QUANT and settings, starting the transport if it was stopped. The row shows a PREVIEW tag and a playhead on its thumbnail. Click it again, press PLAY or close the browser to stop; the loaded loop then picks up again at the next START QUANT point. Double-click loads the file.
