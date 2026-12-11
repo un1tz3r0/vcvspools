@@ -136,7 +136,7 @@ Each top-level item is a minor version (`2.N.0`) and one PR to `main`. Each seco
 
 - [ ] **2.23 Spindles: file browser** (DESIGN §18.10)
   - [x] 2.23.1 Directory model on a background thread: roots, tree, flat list with DEPTH, slice-source badges, 2000-file cap
-  - [ ] 2.23.2 Persistent waveform preview cache (shared, keyed by path/size/mtime, 64 MB LRU)
+  - [x] 2.23.2 Persistent waveform preview cache (shared, keyed by path/size/mtime, 64 MB LRU)
   - [ ] 2.23.3 Browser view: LOAD toggle, tree, file rows with previews, scrolling, SAVE POINTS and SAVE AS
   - [ ] 2.23.4 Click to preview at the current tempo and START QUANT; double-click to load; ◂ ▸ in the header
 

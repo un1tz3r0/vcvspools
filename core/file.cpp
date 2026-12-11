@@ -19,7 +19,7 @@ static std::wstring widen(const std::string& s) {
 }
 #endif
 
-static FILE* openUtf8(const std::string& path, const char* mode) {
+FILE* openFile(const std::string& path, const char* mode) {
 #ifdef _WIN32
 	return _wfopen(widen(path).c_str(), widen(mode).c_str());
 #else
@@ -33,7 +33,7 @@ static bool fail(std::string* error, const std::string& what, const std::string&
 }
 
 bool readFile(const std::string& path, std::vector<uint8_t>& out, std::string* error) {
-	FILE* f = openUtf8(path, "rb");
+	FILE* f = openFile(path, "rb");
 	if (!f) return fail(error, "Cannot open", path);
 	out.clear();
 	uint8_t buf[1 << 16];
@@ -45,7 +45,7 @@ bool readFile(const std::string& path, std::vector<uint8_t>& out, std::string* e
 }
 
 bool writeFile(const std::string& path, const uint8_t* data, size_t size, std::string* error) {
-	FILE* f = openUtf8(path, "wb");
+	FILE* f = openFile(path, "wb");
 	if (!f) return fail(error, "Cannot create", path);
 	bool ok = std::fwrite(data, 1, size, f) == size;
 	ok = (std::fclose(f) == 0) && ok;

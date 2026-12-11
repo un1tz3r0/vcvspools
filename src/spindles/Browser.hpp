@@ -8,6 +8,7 @@
 #include "../plugin.hpp"
 #include "core/worker.hpp"
 #include "core/spindles/browse.hpp"
+#include "core/spindles/preview.hpp"
 
 namespace spindles {
 
@@ -41,19 +42,27 @@ public:
 	void remember(const std::string& loadedFile);  // a loaded file's folder becomes recent and selected
 	void refresh();                                // list everything again
 
+	// A file's thumbnail, or null while it is being made. Asks for it if needed; the files asked for most
+	// recently are made first, so call it for the rows on screen every frame.
+	std::shared_ptr<const Preview> preview(const std::string& path);
+
 	json_t* toJson() const;
 	void fromJson(json_t* j);
-
-	spools::Worker& background() { return *worker; }  // also runs the preview cache
 
 private:
 	std::mutex mutex;
 	std::map<std::string, std::vector<std::string>> children;  // under mutex
 	std::set<std::string> listing_;                            // folders being listed, under mutex
 	std::shared_ptr<const Listing> files;                      // under mutex
+	std::map<std::string, std::shared_ptr<const Preview>> previews;  // under mutex; empty columns: unreadable
+	std::vector<std::string> wanted;                                  // under mutex, newest last
+	bool drawing = false;                                             // a preview job is queued, under mutex
+	int written = 0;                                                  // worker
+	void makePreviews();                                              // worker
 	std::string wantDir;
 	int wantDepth = -1;
-	std::unique_ptr<spools::Worker> worker;
+	std::unique_ptr<spools::Worker> worker;       // folder listings
+	std::unique_ptr<spools::Worker> thumbnailer;  // previews, so a long decode never holds up a listing
 };
 
 spools::DirLister systemLister();

@@ -1,9 +1,10 @@
 #include "browse.hpp"
+#include "../file.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <cstring>
-#include <fstream>
+#include <memory>
 
 namespace spindles {
 
@@ -55,15 +56,16 @@ SliceSource sliceSource(const std::string& path) {
 	const std::string ext = lowerExt(path);
 	if (ext == "rx2") return SliceSource::Rex;
 	if (ext != "wav") return SliceSource::None;
-	std::ifstream f(path, std::ios::binary);
+	std::unique_ptr<FILE, int (*)(FILE*)> f(spools::openFile(path, "rb"), std::fclose);
+	if (!f) return SliceSource::None;
 	char head[12];
-	if (!f.read(head, 12) || std::memcmp(head, "RIFF", 4) || std::memcmp(head + 8, "WAVE", 4)) return SliceSource::None;
+	if (std::fread(head, 1, 12, f.get()) != 12 || std::memcmp(head, "RIFF", 4) || std::memcmp(head + 8, "WAVE", 4)) return SliceSource::None;
 	for (int i = 0; i < 64; i++) {
 		unsigned char h[8];
-		if (!f.read((char*)h, 8)) break;
+		if (std::fread(h, 1, 8, f.get()) != 8) break;
 		const uint32_t size = h[4] | h[5] << 8 | h[6] << 16 | uint32_t(h[7]) << 24;
 		if (!std::memcmp(h, "acid", 4) || !std::memcmp(h, "cue ", 4)) return SliceSource::Acid;
-		if (!f.seekg(std::streamoff(size) + (size & 1), std::ios::cur)) break;
+		if (std::fseek(f.get(), long(size + (size & 1)), SEEK_CUR)) break;
 	}
 	return SliceSource::None;
 }

@@ -1,6 +1,8 @@
 #include "Browser.hpp"
 #include <algorithm>
 #include <cstdlib>
+#include <ctime>
+#include "core/file.hpp"
 #include "core/spindles/files.hpp"
 
 namespace spindles {
@@ -16,8 +18,12 @@ spools::DirLister systemLister() {
 	};
 }
 
-Browser::Browser() : worker(new spools::Worker) {}
-Browser::~Browser() { worker.reset(); }
+Browser::Browser() : worker(new spools::Worker), thumbnailer(new spools::Worker) {}
+
+Browser::~Browser() {
+	thumbnailer.reset();
+	worker.reset();
+}
 
 std::vector<TreeRoot> Browser::roots() const {
 	std::vector<TreeRoot> r;
@@ -99,7 +105,82 @@ void Browser::remember(const std::string& file) {
 void Browser::refresh() {
 	std::lock_guard<std::mutex> lock(mutex);
 	children.clear();
+	previews.clear();
 	wantDepth = -1;
+}
+
+static std::string cacheDir() { return asset::user("Spindles/cache"); }
+
+std::shared_ptr<const Preview> Browser::preview(const std::string& path) {
+	std::lock_guard<std::mutex> lock(mutex);
+	auto it = previews.find(path);
+	if (it != previews.end()) return it->second;
+	wanted.erase(std::remove(wanted.begin(), wanted.end(), path), wanted.end());
+	wanted.push_back(path);
+	if (wanted.size() > 64) wanted.erase(wanted.begin());  // scrolled past long ago
+	if (!drawing) {
+		drawing = true;
+		thumbnailer->post([this] { makePreviews(); });
+	}
+	return nullptr;
+}
+
+static std::shared_ptr<Preview> generate(const std::string& path) {
+	auto p = std::make_shared<Preview>();
+	std::string err;
+	auto loop = spools::loadLoop(path, &err);
+	if (!loop || !loop->audio) return p;
+	spools::WaveformMips mips;
+	mips.build(*loop->audio);
+	*p = makePreview(*loop->audio, mips);
+	p->fileBpm = loop->bpmKnown ? loop->bpm : 0;
+	p->beatsPerBar = std::max(1, loop->meterNum);
+	p->fileSlices = loop->origin != spools::Origin::Plain ? int(loop->slices.size()) : 0;
+	p->source = sliceSource(path);
+	return p;
+}
+
+void Browser::makePreviews() {
+	const uint64_t kBudget = 64ull << 20;
+	const int64_t kDay = 24 * 3600;
+	for (;;) {
+		std::string path;
+		{
+			std::lock_guard<std::mutex> lock(mutex);
+			if (wanted.empty()) {
+				drawing = false;
+				return;
+			}
+			path = wanted.back();
+			wanted.pop_back();
+			if (previews.count(path)) continue;
+		}
+		std::shared_ptr<Preview> p = std::make_shared<Preview>();
+		const spools::FileStamp st = spools::fileStamp(path);
+		if (st.ok) {
+			const std::string cached = system::join(cacheDir(), previewName(path, st.size, st.mtime));
+			std::vector<uint8_t> bytes;
+			const spools::FileStamp cs = spools::fileStamp(cached);
+			const bool hit = cs.ok && spools::readFile(cached, bytes) && decodePreview(bytes.data(), bytes.size(), *p);
+			if (!hit && st.size < (256ull << 20)) p = generate(path);
+			if (!p->columns.empty() && (!hit || std::time(nullptr) - cs.mtime > kDay)) {  // rewriting marks it used
+				system::createDirectories(cacheDir());
+				bytes = encodePreview(*p);
+				spools::writeFileAtomic(cached, bytes.data(), bytes.size());
+				if (++written % 64 == 1) {
+					std::vector<CacheFile> files;
+					for (const std::string& f : system::getEntries(cacheDir())) {
+						const spools::FileStamp fs = spools::fileStamp(f);
+						if (fs.ok && spools::fileExtension(f) == "spv") files.push_back({f, fs.size, fs.mtime});
+					}
+					for (const std::string& f : cacheEvictions(files, kBudget)) system::remove(f);
+				}
+			}
+		}
+		std::lock_guard<std::mutex> lock(mutex);
+		if (previews.size() > 5000) previews.clear();
+		previews[path] = p;
+	}
 }
 
 json_t* Browser::toJson() const {

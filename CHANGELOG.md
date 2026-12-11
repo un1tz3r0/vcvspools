@@ -2,6 +2,11 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.23.2
+
+- **Spindles preview cache** (DESIGN §18.10): each loop in the browser gets a 128-column spectrally coloured thumbnail with its length, stated tempo, meter and embedded slice count. Thumbnails are made on their own background thread, the rows on screen first, and kept in `Spindles/cache/` in the Rack user folder, shared by every Spindles and keyed by path, size and modification time, so an edited file gets a new one. The cache is trimmed to 64 MB, least recently used first.
+- Slice-source detection opens files by UTF-8 path on Windows too.
+
 ## 2.23.1
 
 - **Spindles browser model** (DESIGN §18.10): folder tree (Home, Rack user folder, filesystem roots and up to five recent folders) and a flat list of the selected folder's loops with DEPTH levels of subfolders folded in, capped at 2000 files. Folders are listed on a background thread. Each file knows whether it has embedded slice points (REX, or an ACID/cue WAV, found from chunk headers alone) and a sidecar. The browser's folder, DEPTH and recent folders are saved with the patch; loading a file selects its folder.
