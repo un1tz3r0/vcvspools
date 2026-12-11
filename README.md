@@ -23,6 +23,17 @@ them in time with your clock, in the spirit of Reason's Dr. Octo Rex.
   the original pitch; RATE scales the clock or internal tempo, PITCH is separate.
 
 The [manual](docs/manual.md) covers all of it.
+
+## Spindles
+
+The plugin's second module is a much simpler loop player. Load one loop and it
+works out the bars and tempo from its length, slices it on an exact 16th-note
+grid (snapped to the hits) or on the file's own REX/ACID slices, and plays it in
+time with your clock. Every setting is on its screen at once, and LOAD opens an
+on-screen browser with waveform thumbnails where a click previews a loop in time
+and a double-click loads it. See the [Spindles manual](docs/spindles.md).
+
+![Spindles panel, dark theme](docs/images/s18-dark.png)
 [DESIGN.md](DESIGN.md) is the plan, [TODO.md](TODO.md) tracks progress, and
 [docs/development.md](docs/development.md) has the code layout, tests and
 benchmarks. The panel image is a 100%-scale preview, not a Rack screenshot.

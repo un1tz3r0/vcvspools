@@ -4,7 +4,7 @@ else
 RACK_DIR ?= ../Rack-SDK
 
 FLAGS += -I. -Ivendor
-SOURCES += $(wildcard src/*.cpp) $(wildcard core/*.cpp)
+SOURCES += $(wildcard src/*.cpp) $(wildcard src/spindles/*.cpp) $(wildcard core/*.cpp) $(wildcard core/spindles/*.cpp)
 DISTRIBUTABLES += LICENSE $(wildcard res)
 
 include $(RACK_DIR)/plugin.mk

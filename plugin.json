@@ -1,7 +1,7 @@
 {
   "slug": "Spools",
   "name": "Spools",
-  "version": "2.19.7",
+  "version": "2.24.1",
   "license": "GPL-3.0-or-later",
   "brand": "Spools",
   "author": "un1tz3r0",
@@ -15,6 +15,13 @@
       "name": "Spools",
       "description": "Loop player and slicer with REX and Acidized WAV import",
       "tags": ["Sampler", "Sequencer", "Drum", "Polyphonic"]
+    },
+    {
+      "slug": "Spindles",
+      "name": "Spindles",
+      "description": "Single-loop player: whole-bar loops sliced on a 16th grid, every setting on one screen",
+      "manualUrl": "https://github.com/un1tz3r0/vcvspools/blob/main/docs/spindles.md",
+      "tags": ["Sampler", "Drum"]
     }
   ]
 }

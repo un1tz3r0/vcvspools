@@ -2,6 +2,83 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.24.1
+
+- **Spindles manual** ([docs/spindles.md](docs/spindles.md)) and a Spindles section in the README. The panel images are 100%-scale previews of the mockup, not Rack screenshots; at 1× the smallest screen text is 11 px and readouts are 13 px.
+
+## 2.23.4
+
+- **Spindles preview** (DESIGN §18.10): click a loop in the browser to hear it in place of the current one. It is sliced on the worker (with its sidecar, if any), then plays at the loaded loop's tempo with the current START QUANT and settings, starting the transport if it was stopped. The row shows a PREVIEW tag and a playhead on its thumbnail. Click it again, press PLAY or close the browser to stop; the loaded loop then picks up again at the next START QUANT point. Double-click loads the file.
+- Switching to another file while playing now restarts the slot walk at the next START QUANT point, as a preview does.
+
+## 2.23.3
+
+- **Spindles browser view** (DESIGN §18.10): LOAD is now a toggle that swaps everything below the header for the browser. A toolbar shows the folder and its loop count, DEPTH (0–4), SAVE POINTS and SAVE AS (Acidized WAV export, also in the context menu). The folder tree sits on the left (click the arrow or double-click a name to open it, click a name to list it); the loops are on the right, 25 px rows with the waveform thumbnail, a LOADED tag, the relative folder, a REX, ACID or JSON badge, and bars and BPM. Both scroll with the wheel. Double-click a loop to load it.
+
+## 2.23.2
+
+- **Spindles preview cache** (DESIGN §18.10): each loop in the browser gets a 128-column spectrally coloured thumbnail with its length, stated tempo, meter and embedded slice count. Thumbnails are made on their own background thread, the rows on screen first, and kept in `Spindles/cache/` in the Rack user folder, shared by every Spindles and keyed by path, size and modification time, so an edited file gets a new one. The cache is trimmed to 64 MB, least recently used first.
+- Slice-source detection opens files by UTF-8 path on Windows too.
+
+## 2.23.1
+
+- **Spindles browser model** (DESIGN §18.10): folder tree (Home, Rack user folder, filesystem roots and up to five recent folders) and a flat list of the selected folder's loops with DEPTH levels of subfolders folded in, capped at 2000 files. Folders are listed on a background thread. Each file knows whether it has embedded slice points (REX, or an ACID/cue WAV, found from chunk headers alone) and a sidecar. The browser's folder, DEPTH and recent folders are saved with the patch; loading a file selects its folder.
+
+## 2.22.4
+
+- **Spindles current slice** (DESIGN §18.9): two rows under the waveform with SLICE, SLOT (moving it swaps with the neighbouring slot), START OFS, END OFS, DURATION (0–100 %, then 2×, 3×, 4×), ATTACK, DECAY (INF = no fade), FOLLOW, VOLUME, PITCH, FILTER and RES, plus previews of the amp envelope and the filter response. The big knobs follow the current slice; with FOLLOW on the current slice follows the playhead.
+- Screen edits are undoable, one step per mouse gesture.
+
+## 2.22.3
+
+- **Spindles waveform** (DESIGN §18.9): the whole loop, spectrally coloured, with each slice's slot number (in the second accent when it was moved), a dot on slices with edited settings, hatching on slots outside FIRST..LAST, the start slot's flag, the playhead, and the current slice outlined with its trim handles and its ring-out tail when DURATION is above 1×. Click a slice to make it current; drag a trim handle to set its START or END OFS (Shift is fine). A ruler underneath marks the grid and labels beats.
+
+## 2.22.2
+
+- **Spindles screen** (DESIGN §18.9): the header (◂ ▸ step through the folder's loops, file name, LOAD, file info, CLOCK, POS, PLAY) and the two rows of loop settings: START OFS, END OFS, BARS, BPM, BPM MIN, BPM MAX, LOOP MODE, START QUANT, GRID, SNAP, STRENGTH, SLICES, FIRST, LAST, SLICE OFS (with the START CV's share) and LENGTH (knob plus CV). Every value is a spinbox: drag up and down or scroll (Shift is fine), click its ◂ ▸, double-click to type, right-click to reset. Read-only values have a dashed outline; changed ones are drawn in the second accent, and an out-of-range BPM in red.
+
+## 2.22.1
+
+- **Spindles panel** (DESIGN §18.8), drawn in NanoVG to match the mockup in light and dark: big knobs for the slice's VOLUME, PITCH, FILTER and RES, the round PLAY button lit while running, small knobs over the P.MOD, START, MULT and LENGTH jacks with the STEP/CONT slide, and the black output box with its LOOP/THRU SOURCE slide.
+
+## 2.21.4
+
+- **Spindles plays**: right-click → *Load file…* loads a loop, which is sliced and played by PLAY or by gates and triggers, with every control and jack working (DESIGN §18.5–18.8). CLOCK, RESET and RUN outputs follow the loop or pass the inputs through (SOURCE). SLICE outputs the playing slice at 1/12 V per slice, TRIG pulses on each slice start. The four big knobs edit the current slice.
+- Patch state: file path, settings, slices, slots and per-slice values; the audio is embedded in the patch (up to 5 minutes) unless *Reference file only* is on. Right-click also has *Export Acidized WAV…*, *Re-slice now*, *Clock input* (1, 2, 4 or 24 PPQN) and *Save loop points* (sidecar files).
+- The panel is still the placeholder: the screen arrives in 2.22.
+
+## 2.21.3
+
+- Spindles core: the voice (DESIGN §18.7). Two voices, so a slice ringing past its slot overlaps the next, with a third start fading the oldest over 2 ms. Per slice: START/END OFS, DURATION (above 1× it plays on into the following audio, up to the loop end), ATTACK, DECAY (a fade ending at the end of DURATION), VOLUME, PITCH plus P.MOD, and the two-way FILTER (low-pass down from 20 kHz or high-pass up from 20 Hz, off near the centre) with RES.
+
+## 2.21.2
+
+- Spindles core: the window walker and playback logic (DESIGN §18.4, 18.6). Slots play in slot order through FIRST..LAST in FWD, REV, PING or ONE, timed by each slice's length in beats, with a loop-point mark each time playback returns to the start slot. With GATE unpatched, PLAY plays from the start slot; with it patched, a gate plays from the start slot plus V/OCT until it falls, and a trigger (under 10 ms) plays LENGTH slots. START QUANT delays starts to the next 16th, beat or bar.
+
+## 2.21.1
+
+- Spindles core: the transport (DESIGN §18.5). Beat position from the loop's tempo or the CLOCK input (1, 2, 4 or 24 PPQN), scaled by MULT in steps (/4 … ×4) or continuously; PLAY toggles it, RUN follows a gate, RESET returns to beat 0. START QUANT start points at NOW, 1/16, 1/4 or a bar.
+
+## 2.20.5
+
+- Spindles core: sidecar files `<audio>.spindles.json` with the loop settings, slices, slots and per-slice values, ignored when the audio has changed since (DESIGN §18.11); a one-second write debounce; export of the loop as an Acidized WAV with a cue at every slice.
+
+## 2.20.4
+
+- Spindles core: the loop model (DESIGN §18.3–18.4, 18.7). START/END OFS crop the source; slices embedded in REX and Acidized files are kept until the grid settings change; each slice has a slot (playback order) that swaps with its neighbour, and its own START/END OFS, DURATION, ATTACK, DECAY, VOLUME, PITCH, FILTER and RES. FIRST/LAST set the window and the start slot wraps inside it. All of it reads and writes JSON for the patch and sidecar.
+
+## 2.20.3
+
+- Spindles core: grid slicing (DESIGN §18.2). Boundaries are placed at exact fractions of the loop length, so a loop always gets bars × beats × divisions slices and the last one ends at the loop end. Each inner boundary then snaps to the nearest onset within ±SNAP, with STRENGTH setting how weak an onset may be. This replaces, for Spindles, the Spools slicer's tempo-stepped grid that could lose the last 16th and drift.
+
+## 2.20.2
+
+- Spindles core: a loop's bar count and tempo come from its length and the BPM range (DESIGN §18.1): powers of two first, the faster tempo when both range ends fit, the nearest count with a warning when nothing fits. Files that state a tempo set the bar count from it.
+
+## 2.20.1
+
+- **Spindles**, a second module (DESIGN §18): registered in the plugin with its controls and jacks on a placeholder 48 HP panel. It makes no sound yet. Spools is unchanged.
+
 ## 2.19.7
 
 - Manual, README and previews brought up to date for DESIGN §17: SLOT buttons, the PLAY grid with START, the selected clip's loop region and the shorter OPTS tab.
