@@ -518,3 +518,126 @@ Patterns loop forever. A new pattern or slot starts when the current pattern end
 - **LOOP FROM**, **LOOP TO** and **LOOPS** (step loop ranges).
 
 **START AT** gains a first choice, **global** (the default), which follows the START setting above; the other choices still override it per pattern. The OPTS settings that remain are GRID, STEPS, START AT, START FROM, STEP CHANCE and the PITCH, LENGTH, OFFSET, MULT and RATE offsets. The operations and the step strip stay. Saved end actions and step loops in patches and sidecars are ignored.
+
+## 18. Spindles: a simple single-loop player (2.20 onward)
+
+Status: draft for sign-off. Spindles is a **second module** in the plugin (slug `Spindles`), designed from scratch. Spools and §1–§17 are unchanged, and existing patches keep loading. Spindles borrows Spools' look and reuses its decoders, REX/RIFF code, sinc slice player, SVF filter and onset envelope from `core/`. Everything else is new.
+
+![Main screen, dark panel](docs/images/s18-dark.png)
+![Main screen, light panel](docs/images/s18-light.png)
+![File browser (LOAD on)](docs/images/s18-dark-browse.png)
+
+Scope: one loop, no patterns, no sequencing, no pages. Every setting is on the screen at once, in text that is legible at 100% zoom (§8 rules apply).
+
+### 18.1 Loop length and tempo
+
+A loop is one or more whole bars (4/4, or the file's meter). The loop is the audio between **START OFS** and **END OFS** (both in samples, END OFS ≤ 0 counts back from the file's end).
+
+- **BARS** is chosen automatically: the bar count *n* whose tempo `bpm = 60 · beatsPerBar · n / seconds` falls in **[BPM MIN, BPM MAX)**, preferring powers of two. The default range is 85–170. A range of 2:1 or less always yields exactly one power of two. If no power of two fits, the smallest whole *n* that fits is used. If none fits, the nearest *n* is used and the BPM readout turns to the warning colour, meaning the range needs adjusting.
+- Turning BARS by hand overrides the choice until the loop or its offsets change.
+- **BPM** is read-only. It is always derived from length and bars, never estimated.
+- REX and Acidized files that carry a tempo set BARS from it: `n = round(seconds · bpm / 60 / beatsPerBar)`.
+
+### 18.2 Slicing
+
+**SLICES** (read-only) = BARS × beats per bar × divisions per beat, where **GRID** is 1/8, 1/16 (default) or 1/32. Slice boundaries are computed from the loop length, never stepped from a tempo:
+
+```
+b[i] = round(i · L / N)   for i = 0 … N,   L = loop frames, N = SLICES
+```
+
+so there are always exactly N slices, b[0] = 0 and b[N] = L, and the grid cannot drift. (Spools' slicer stepped the grid from an estimated BPM and dropped boundaries near the end, so it often produced one slice too few and drifted by up to a sixteenth across the loop. Spindles does not reuse that code.)
+
+**SNAP** (OFF, ±1/128, ±1/64 default, ±1/32) then moves each inner boundary to the strongest onset-envelope peak within that window whose strength exceeds the threshold set by **STRENGTH** (0–100%, higher = only strong hits move a boundary). A moved boundary is refined to the nearest zero crossing within 1 ms. Every snap window is smaller than half a grid step, so boundaries stay in order. b[0] and b[N] never move.
+
+Files with embedded slices (REX, Acidized WAV markers) keep those slices. SLICES then shows their count, and GRID, SNAP and STRENGTH show `FILE` until one of them is changed, which re-slices on the grid.
+
+### 18.3 Slots
+
+Each slice has a **slot**: its position in playback order. Slots are a permutation of 1…N, initially equal to the slice number. Playback walks slots, not slices. Raising a slice's SLOT swaps it with the slice in the next slot; lowering swaps it with the previous one. On the waveform, a slice whose slot differs from its position shows its slot number in the second accent.
+
+### 18.4 Window, start slot and loop modes
+
+- **FIRST** and **LAST** (slots) bound the playback window. Slots outside it are hatched.
+- The **start slot** = FIRST + **SLICE OFS** + START CV (1/12 V per slot, scaled by the START attenuverter), wrapped into the window. A red flag marks it.
+- **LOOP MODE**: FWD, REV, PING (ping-pong) or ONE (one-shot: the window plays once, then stops).
+
+### 18.5 Transport and clock
+
+- The **internal clock** runs at the loop's BPM. When **CLOCK** is patched, its pulses set the tempo instead (right-click → *Clock input*: 1 pulse per 16th by default, or 1, 2, 4 or 24 PPQN). Slices start on the clock grid. Pitch is independent of tempo.
+- **MULT** scales the tempo. The knob is the base value and the MULT CV adds to it. With the slide switch on **STEP**, the result snaps to /4, /3, /2, ×1, ×2, ×3, ×4 (1 V per step). On **CONT** it is continuous, ×1/4 to ×4 (1 V = ×2).
+- **PLAY** (panel button, also on screen) starts and stops the transport. **RUN** in, when patched, follows the gate level instead. **RESET** in returns the playhead to the start slot.
+- **START QUANT** (on screen: NOW, 1/16, 1/4, BAR; default NOW) sets when a press of PLAY, a gate, or a browser preview starts playing.
+
+### 18.6 Gate and V/oct
+
+- **GATE unpatched**: PLAY plays the window from the start slot, following LOOP MODE.
+- **GATE patched**: the transport keeps time and drives the clock outputs, but nothing sounds until a gate arrives. A rising edge starts playback (after START QUANT) at the start slot + the semitones of **V/OCT** above C4 (0 V), wrapped into the window.
+  - A **gate** (high for 10 ms or more) keeps playing, following LOOP MODE, until it falls.
+  - A **trigger** (high for less than 10 ms) plays **LENGTH** slots and stops. LENGTH is a knob (1–64 slots). The LENGTH CV, when patched, adds to the knob (1/12 V per slot).
+- A new gate or trigger restarts from its own start slot.
+
+### 18.7 Voice
+
+Mono, stereo out, with **two voices** so a slice ringing past its slot can overlap the next one. A third overlapping slice takes the older voice with a 2 ms fade.
+
+Per slice (edited below the waveform and by the four big knobs):
+
+| Setting | Range | Meaning |
+|---|---|---|
+| START OFS, END OFS | samples | trims the slice's audio |
+| DURATION | 0–100%, then 2×, 3×, 4× | how long the slice plays, as a share of its own length. Above 1× it rings on into the following audio, on the second voice |
+| ATTACK | 0–500 ms | fade-in |
+| DECAY | 1 ms–2 s, or ∞ | fade-out ending at the end of DURATION |
+| VOLUME | −∞ to +6 dB | |
+| PITCH | ±24 semitones | plus P.MOD (1 V/oct, scaled by its attenuverter) |
+| FILTER | −1 … 0 … +1 | 0 = off; negative = low-pass sweeping down from 20 kHz to 20 Hz; positive = high-pass sweeping up from 20 Hz to 20 kHz (12 dB SVF, exponential). Within ±2% of centre the filter is bypassed |
+| RES | 0–100% | filter resonance |
+
+### 18.8 Panel (48 HP)
+
+- **Big knobs**: VOLUME, PITCH, FILTER, RES. They edit the **current slice**. When the current slice changes, the knobs jump to its values.
+- **PLAY** button with light. **RUN** input under it.
+- **Inputs**: V/OCT, GATE, CLOCK, RESET, RUN, and four CV columns with small knobs: **P.MOD** (attenuverter), **START** (attenuverter), **MULT** (base value, with the STEP/CONT switch), **LENGTH** (base value).
+- **Output box**: CLOCK, RESET, RUN, with a **SOURCE** switch. **LOOP** drives them from the loop's own transport: clock at the chosen PPQN, a reset pulse each time playback wraps to the start slot, run high while playing. **THRU** passes the inputs through, falling back to LOOP for any input that isn't patched. Also **L**, **R**, **SLICE** (the playing slot's slice number, 1/12 V per slice, 0 V = slice 1) and **TRIG** (1 ms on each slice start).
+
+### 18.9 Screen: main view
+
+- **Header**: ◂ ▸ step through the folder's loops; file name; LOAD (toggles the browser, §18.10); file info; CLOCK (INT or EXT, with the effective multiplier); POS (bar.beat.16th); PLAY.
+- **Loop settings**, two rows: START OFS, END OFS, BARS, BPM, BPM MIN, BPM MAX, LOOP MODE, START QUANT / GRID, SNAP, STRENGTH, SLICES, FIRST, LAST, SLICE OFS (with the START CV's share in the second accent), LENGTH (read-only: knob + CV).
+- **Waveform**: the whole loop, spectrally coloured, with slice numbers (slot numbers), dots on slices with edited settings, hatched slots outside the window, the start flag, the playhead, and the current slice outlined with its trim handles and ring-out tail. A bar.beat ruler sits underneath, with grid ticks so snapped boundaries read against the grid.
+- **Current slice**, two rows: SLICE, SLOT, START OFS, END OFS, DURATION, ATTACK, DECAY, FOLLOW / VOLUME, PITCH, FILTER, RES, plus small amp-envelope and filter-response previews.
+- **Spinboxes**: drag vertically or use the scroll wheel (Shift = fine), click ◂ ▸ to step, double-click to type a value, right-click for *Reset*. Read-only values have a dashed outline and no arrows. Values that differ from their default are drawn in the second accent.
+- **Selecting**: click a slice to make it current. Drag its trim handles to set START/END OFS. **FOLLOW** on: the current slice follows the playhead, the knobs jump to each playing slice's values, and turning a knob edits the slice that is playing.
+- Every edit is undoable (Rack history).
+
+### 18.10 Screen: file browser
+
+**LOAD** is a toggle. While it is on, the browser replaces everything below the header; turning it off returns to the main view.
+
+- **Tree** (left third): folders, expandable, rooted at the home folder, the Rack user folder, drive roots on Windows, and recently used folders. The current loop's folder is open and selected.
+- **File list** (right): the loadable files (WAV, AIFF, FLAC, MP3, Ogg, REX2) of the selected folder. **DEPTH** (0–4, default 0) also lists files in subfolders up to that depth, flattened, with their relative folder shown. Each row shows a waveform preview, the name, the folder, bars and BPM, and a badge for where its slices come from: `REX`, `ACID` (embedded markers), `JSON` (a sidecar, §18.11) or none (grid-sliced on load).
+- **Click** a file to preview it: it is loaded and sliced on the worker, then plays in place of the current loop at the current tempo, START QUANT and settings, with its playhead on the row. Click it again, or press PLAY, to stop. **Double-click** loads it, replacing the current loop.
+- **Waveform cache**: previews are computed on a background thread, visible rows first, and kept in `<Rack user folder>/Spindles/cache/`, keyed by path, size and modification time. The cache is shared by every Spindles instance and kept under 64 MB (least recently used first out).
+- Folder listing runs on a background thread. Lists stop at 2000 files with a "more…" row.
+- Header controls in browse mode: **SAVE POINTS** toggle (§18.11) and **SAVE AS**, which exports the current loop as an Acidized WAV with its slices as cue markers. REX files cannot be written.
+
+### 18.11 Sidecar files
+
+When SAVE POINTS is on (off by default, a module setting saved in the patch), `<audio file>.spindles.json` is written next to the audio whenever the loop's settings or slices change. Writes are debounced by 1 s, happen on the worker, and use write-then-rename. It holds a format version, the source's size and modification time (a stale sidecar is ignored), START/END OFS, BARS, GRID, SNAP, STRENGTH, FIRST, LAST, the slice boundaries, slots and per-slice settings. A valid sidecar is always read on load, whatever the toggle, and wins over embedded slices and grid slicing. A read-only folder skips the write and shows `RO` in the header.
+
+### 18.12 Patch state and menu
+
+The patch stores the source path, every on-screen setting, the slices with their slots and per-slice settings, FOLLOW, SAVE POINTS, the browser's folder and DEPTH, and the clock PPQN. As in Spools (§9), the cropped audio is embedded in patch storage (5 minutes at most) unless *Reference file only* is set.
+
+Right-click menu: Clock input PPQN, Reference file only, display accent hue, and *Re-slice now*.
+
+### 18.13 Code
+
+New code lives in `core/spindles/` (Rack-independent, tested with doctest like the rest of `core/`) and `src/spindles/`:
+
+- `fit`: BARS/BPM from length and range.
+- `gridslice`: §18.2 boundaries and snapping. Its tests check, over many lengths, tempos and grids, that there are exactly N slices, the last ends at L, and every boundary is within the snap window of `i · L / N`.
+- `loopstate`: settings, slots, per-slice values, sidecar JSON.
+- `clock`, `player`: transport, MULT, START QUANT, window walking, gate/trigger/LENGTH, two voices with duration, envelope and bimodal filter.
+- `browser`: directory tree and flat listing with depth, the preview cache.
