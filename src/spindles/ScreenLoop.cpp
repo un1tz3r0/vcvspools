@@ -66,7 +66,7 @@ struct Header : Element {
 		if (c.module->sidecarReadOnly) info += "  RO";
 		if (name.size() > 18) name = name.substr(0, 17) + "…";
 		c.text(r.pos.x + 52, y + 14.5f, name, p.ink, 13);
-		button(c, load, "LOAD", false);
+		button(c, load, "LOAD", c.module->browsing);
 		nvgSave(c.vg);
 		nvgScissor(c.vg, load.getRight() + 8, y, 236, r.size.y);
 		c.text(load.getRight() + 10, y + 14, info, p.dim, 12);
@@ -104,7 +104,7 @@ struct Header : Element {
 		if (button != GLFW_MOUSE_BUTTON_LEFT) return false;
 		if (prev.contains(pos)) c.module->stepFile(-1);
 		else if (next.contains(pos)) c.module->stepFile(+1);
-		else if (load.contains(pos)) chooseFile(c.module);
+		else if (load.contains(pos)) c.module->browsing = !c.module->browsing;
 		else if (play.contains(pos)) c.module->playRequest = true;
 		else return false;
 		return true;

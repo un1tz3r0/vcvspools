@@ -69,6 +69,9 @@ struct Spindles : Module {
 	std::atomic<bool> playRequest{false};  // the screen's PLAY, taken by the audio thread
 
 	spindles::Browser browser;  // UI thread
+	bool browsing = false;      // the screen shows the browser, UI thread
+	std::string listPick;       // the browser row last clicked, UI thread
+	std::atomic<bool> relist{false};  // a file was written: list the browser's folders again
 
 	// The previous (-1) or next (+1) loop in the current file's folder, wrapping.
 	void stepFile(int delta);

@@ -310,9 +310,9 @@ void Spindles::setCurrentSlice(int slice) {
 void Spindles::exportWav(const std::string& path) {
 	auto m = model();
 	if (!m->loaded) return;
-	worker->post([m, path] {
+	worker->post([this, m, path] {
 		auto bytes = exportAcidWav(*m->loaded->loop, m->st, m->fit.bpm, m->fit.bars, m->loaded->beatsPerBar);
-		spools::writeFileAtomic(path, bytes.data(), bytes.size());
+		if (spools::writeFileAtomic(path, bytes.data(), bytes.size())) relist = true;
 	});
 }
 
@@ -344,6 +344,7 @@ void Spindles::syncKnobs(const LoopModel& m, int slice) {
 }
 
 void Spindles::uiStep() {
+	if (relist.exchange(false)) browser.refresh();
 	auto m = model();
 	if (m->loaded && m->loaded->path != loadedPath) {
 		loadedPath = m->loaded->path;

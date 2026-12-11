@@ -79,12 +79,19 @@ void Ctx::outline(float x, float y, float w, float h, NVGcolor c, float width, f
 	nvgStroke(vg);
 }
 
+float Ctx::width(const std::string& s, float size) const {
+	nvgFontSize(vg, size);
+	return nvgTextBounds(vg, 0, 0, s.c_str(), nullptr, nullptr);
+}
+
 // ---- Spin ----
 
 void Spin::draw(const Ctx& c) {
 	const Palette& p = pal();
-	c.text(r.pos.x + 2, r.pos.y + 10, label, p.dim);
-	const float x = r.pos.x, by = r.pos.y + 13, w = r.size.x, h = 17;
+	const bool inl = labelW > 0;
+	if (inl) c.text(r.pos.x, r.pos.y + 14, label, p.dim);
+	else c.text(r.pos.x + 2, r.pos.y + 10, label, p.dim);
+	const float x = r.pos.x + labelW, by = r.pos.y + (inl ? 1 : 13), w = r.size.x - labelW, h = 17;
 	const bool sel = selected && selected(c), ro = !step;
 	if (ro) c.outline(x + 0.5f, by + 0.5f, w - 1, h - 1, p.grid, 1, 3, true);
 	else {
@@ -100,7 +107,7 @@ void Spin::draw(const Ctx& c) {
 		nvgStrokeWidth(c.vg, 1.5f);
 		nvgStroke(c.vg);
 	}
-	if (!c.m || (!c.loaded() && !ro)) return;
+	if (!always && (!c.m || (!c.loaded() && !ro))) return;
 	const std::string v = value ? value(c) : "";
 	const NVGcolor ink = sel ? p.onInk : warn && warn(c) ? p.warn : changed && changed(c) ? p.alt : p.ink;
 	const std::string extra = cv ? cv(c) : "";
@@ -123,7 +130,8 @@ bool Spin::press(const Ctx& c, Vec pos, int button, int mods) {
 	if (!step) return false;
 	accum = 0;
 	const bool fine = (mods & RACK_MOD_MASK) == GLFW_MOD_SHIFT;
-	if (pos.x < r.pos.x + kArrow) step(c, -1, fine);
+	if (pos.x < r.pos.x + labelW) return false;
+	if (pos.x < r.pos.x + labelW + kArrow) step(c, -1, fine);
 	else if (pos.x > r.getRight() - kArrow) step(c, +1, fine);
 	return true;
 }
@@ -147,7 +155,7 @@ bool Spin::scroll(const Ctx& c, Vec, float dy, int mods) {
 }
 
 void Spin::doubleClick(const Ctx& c, Vec pos) {
-	if (!type || pos.x < r.pos.x + kArrow || pos.x > r.getRight() - kArrow) return;
+	if (!type || pos.x < r.pos.x + labelW + kArrow || pos.x > r.getRight() - kArrow) return;
 	ui::Menu* menu = createMenu();
 	menu->addChild(createMenuLabel(label));
 	menu->addChild(new MenuTextField(value ? value(c) : "", [c, f = type](const std::string& s) { f(c, s); }));
@@ -163,10 +171,11 @@ using namespace spindles::screen;
 SpindlesScreen::SpindlesScreen() {
 	box = spindles::layout::screen();
 	const float w = box.size.x;
-	elements.push_back(makeHeader(math::Rect(Vec(8, 6), Vec(w - 16, 19))));
-	for (auto& e : makeLoopRows(29)) elements.push_back(std::move(e));
-	elements.push_back(makeWave(math::Rect(Vec(8, 95), Vec(w - 16, 80))));
-	for (auto& e : makeSliceRows(176)) elements.push_back(std::move(e));
+	header = makeHeader(math::Rect(Vec(8, 6), Vec(w - 16, 19)));
+	main = makeLoopRows(29);
+	main.push_back(makeWave(math::Rect(Vec(8, 95), Vec(w - 16, 80))));
+	for (auto& e : makeSliceRows(176)) main.push_back(std::move(e));
+	browser = makeBrowser(math::Rect(Vec(8, 29), Vec(w - 16, box.size.y - 31)));
 }
 
 Ctx SpindlesScreen::ctx(NVGcontext* vg) const {
@@ -180,8 +189,13 @@ Ctx SpindlesScreen::ctx(NVGcontext* vg) const {
 	return c;
 }
 
+const std::vector<std::unique_ptr<Element>>& SpindlesScreen::view() const {
+	return module && module->browsing ? browser : main;
+}
+
 Element* SpindlesScreen::at(Vec p) const {
-	for (auto& e : elements)
+	if (header->r.contains(p)) return header.get();
+	for (auto& e : view())
 		if (e->r.contains(p)) return e.get();
 	return nullptr;
 }
@@ -200,7 +214,10 @@ void SpindlesScreen::drawLayer(const DrawArgs& args, int layer) {
 	nvgScissor(vg, 0, 0, box.size.x, box.size.y);
 	const Ctx c = ctx(vg);
 	if (module)  // the module browser's preview shows the bare screen
-		for (auto& e : elements) e->draw(c);
+	{
+		header->draw(c);
+		for (auto& e : view()) e->draw(c);
+	}
 	nvgRestore(vg);
 }
 

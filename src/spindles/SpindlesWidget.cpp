@@ -17,6 +17,18 @@ void spindles::screen::chooseFile(Spindles* m) {
 	std::free(path);
 }
 
+void spindles::screen::chooseExport(Spindles* m) {
+	auto cur = m->model();
+	if (!cur->loaded) return;
+	std::string dir = system::getDirectory(cur->loaded->path), name = system::getStem(cur->loaded->path) + " (sliced).wav";
+	osdialog_filters* filters = osdialog_filters_parse("WAV:wav");
+	char* path = osdialog_file(OSDIALOG_SAVE, dir.c_str(), name.c_str(), filters);
+	osdialog_filters_free(filters);
+	if (!path) return;
+	m->exportWav(path);
+	std::free(path);
+}
+
 struct SpindlesWidget : ModuleWidget {
 	SpindlesWidget(Spindles* module) {
 		using S = Spindles;
@@ -72,18 +84,7 @@ struct SpindlesWidget : ModuleWidget {
 		if (!m) return;
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuItem("Load file…", "", [=] { spindles::screen::chooseFile(m); }));
-		menu->addChild(createMenuItem("Export Acidized WAV…", "", [=] {
-			auto cur = m->model();
-			if (!cur->loaded) return;
-			std::string dir = system::getDirectory(cur->loaded->path), name = system::getStem(cur->loaded->path) + " (sliced).wav";
-			osdialog_filters* filters = osdialog_filters_parse("WAV:wav");
-			char* path = osdialog_file(OSDIALOG_SAVE, dir.c_str(), name.c_str(), filters);
-			osdialog_filters_free(filters);
-			if (path) {
-				m->exportWav(path);
-				std::free(path);
-			}
-		}, !m->model()->loaded));
+		menu->addChild(createMenuItem("Export Acidized WAV…", "", [=] { spindles::screen::chooseExport(m); }, !m->model()->loaded));
 		menu->addChild(createMenuItem("Re-slice now", "", [=] {
 			m->edit([](spindles::Model& n) {
 				n.s.fileSlices = false;

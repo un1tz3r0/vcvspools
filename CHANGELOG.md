@@ -2,6 +2,10 @@
 
 Versions follow `TODO.md`: each `2.N.p` heading is one task, and the last one in a milestone is the released version.
 
+## 2.23.3
+
+- **Spindles browser view** (DESIGN §18.10): LOAD is now a toggle that swaps everything below the header for the browser. A toolbar shows the folder and its loop count, DEPTH (0–4), SAVE POINTS and SAVE AS (Acidized WAV export, also in the context menu). The folder tree sits on the left (click the arrow or double-click a name to open it, click a name to list it); the loops are on the right, 25 px rows with the waveform thumbnail, a LOADED tag, the relative folder, a REX, ACID or JSON badge, and bars and BPM. Both scroll with the wheel. Double-click a loop to load it.
+
 ## 2.23.2
 
 - **Spindles preview cache** (DESIGN §18.10): each loop in the browser gets a 128-column spectrally coloured thumbnail with its length, stated tempo, meter and embedded slice count. Thumbnails are made on their own background thread, the rows on screen first, and kept in `Spindles/cache/` in the Rack user folder, shared by every Spindles and keyed by path, size and modification time, so an edited file gets a new one. The cache is trimmed to 64 MB, least recently used first.
