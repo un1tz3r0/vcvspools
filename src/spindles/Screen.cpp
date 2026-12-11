@@ -165,6 +165,7 @@ SpindlesScreen::SpindlesScreen() {
 	const float w = box.size.x;
 	elements.push_back(makeHeader(math::Rect(Vec(8, 6), Vec(w - 16, 19))));
 	for (auto& e : makeLoopRows(29)) elements.push_back(std::move(e));
+	elements.push_back(makeWave(math::Rect(Vec(8, 95), Vec(w - 16, 80))));
 }
 
 Ctx SpindlesScreen::ctx(NVGcontext* vg) const {
